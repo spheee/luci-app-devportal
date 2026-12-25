@@ -26,10 +26,10 @@ M.DEFAULT_APPLY_SH = "/usr/share/devportal/apply.sh"
 M.DEFAULT_NFT_FILE = "/etc/devportal/devportal.nft"
 M.DEFAULT_NFT_DIR = "/etc/devportal"
 
-M.POOL_START = "10.10.10.128"
-M.POOL_END = "10.10.10.251"
-M.RESERVED_START = "10.10.10.128"
-M.RESERVED_END = "10.10.10.251"
+M.POOL_START = "10.10.10.2"
+M.POOL_END = "10.10.10.239"
+M.RESERVED_START = "10.10.10.2"
+M.RESERVED_END = "10.10.10.239"
 M.SOURCE_NET = "10.10.10.0/24"
 M.TABLE = "inet devportal"
 
@@ -52,8 +52,8 @@ end
 -- Pool / alias validation
 -- ---------------------------------------------------------------------------
 
--- The reserved plugin pool is 10.10.10.128-251. Configuration may shrink that
--- range (e.g. 128-160) but may never leave it, because 10.10.10.252-254 are
+-- The reserved plugin pool is 10.10.10.2-239. Configuration may shrink that
+-- range (e.g. 2-160) but may never leave it, because 10.10.10.252-254 are
 -- fixed system addresses and .0/.255 are network/broadcast.
 function M.validate_pool(pool_start, pool_end)
 	if not util.is_ipv4(pool_start) then
@@ -71,7 +71,7 @@ function M.validate_pool(pool_start, pool_end)
 	local rs = util.ip_to_int(M.RESERVED_START)
 	local re = util.ip_to_int(M.RESERVED_END)
 	if s < rs or e > re then
-		return nil, "别名池必须位于保留池 10.10.10.128–251 内（当前 "
+		return nil, "别名池必须位于保留池 10.10.10.2–239 内（当前 "
 			.. tostring(pool_start) .. "–" .. tostring(pool_end)
 			.. "）；10.10.10.0/.255 与固定地址 .252–.254 不可分配"
 	end

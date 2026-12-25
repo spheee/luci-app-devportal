@@ -12,6 +12,7 @@ local core = require "core"
 local util = require "util"
 local state_mod = require "state"
 local jsonc = require "luci.jsonc"
+local config_mod = require "config"
 
 local MOCK = WORK .. "/mock"
 local CONF = os.getenv("DEVPORTAL_CONFIG") or error("DEVPORTAL_CONFIG not set")
@@ -62,8 +63,8 @@ end
 local DEFAULT_CONFIG = [[
 config devportal 'main'
 	option enabled '1'
-	option pool_start '10.10.10.128'
-	option pool_end '10.10.10.251'
+	option pool_start '10.10.10.2'
+	option pool_end '10.10.10.239'
 	option lan_iface 'br-lan'
 	option uplink_iface 'eth0'
 
@@ -153,6 +154,8 @@ local function snapshot()
 end
 
 -- ===========================================================================
+T.eq(config_mod.DEFAULT_LABELS["10.10.10.251"], "go2rtc", "go2rtc default label")
+
 T.section("snapshot: initial state / discovered devices / read-only system")
 reset_all()
 local snap, serr, scode = snapshot()
@@ -206,12 +209,14 @@ T.eq(find_dev(snap, "192.168.1.60").name, "ipc-camera", ".60 static name")
 T.eq(find_dev(snap, "192.168.1.62").leased, true, ".62 offline static present")
 T.eq(find_dev(snap, "192.168.1.100").online, true, ".100 router neighbor online")
 
-T.eq(#snap.system, 4, "4 read-only system addresses (.20,.252,.253,.254)")
+T.eq(#snap.system, 5, "5 read-only system addresses (.240,.251,.252,.253,.254)")
+local s251 = find_sys(snap, "10.10.10.251")
 local s252 = find_sys(snap, "10.10.10.252")
 local s253 = find_sys(snap, "10.10.10.253")
 local s254 = find_sys(snap, "10.10.10.254")
-local s20 = find_sys(snap, "10.10.10.20")
-T.truthy(s252 and s253 and s254 and s20, "system entries present")
+local s20 = find_sys(snap, "10.10.10.240")
+T.truthy(s251 and s252 and s253 and s254 and s20, "system entries present")
+T.eq(s251.name, "go2rtc", ".251 go2rtc default label")
 T.eq(s252.name, "iStoreOS 管理口", ".252 label")
 T.eq(s252.source, "interface:eth0", ".252 source interface")
 T.eq(s252.read_only, true, ".252 read_only")
@@ -226,17 +231,17 @@ for _, s in ipairs(snap.system) do
 	T.eq(type(s.name), "string", "system name string")
 end
 
-T.eq(snap.pool.start, "10.10.10.128", "pool.start")
-T.eq(snap.pool["end"], "10.10.10.251", "pool.end")
-T.eq(snap.pool.total, 124, "pool.total 124")
+T.eq(snap.pool.start, "10.10.10.2", "pool.start")
+T.eq(snap.pool["end"], "10.10.10.239", "pool.end")
+T.eq(snap.pool.total, 238, "pool.total 238")
 T.eq(snap.pool.used, 0, "pool.used 0")
-T.eq(snap.pool.free, 124, "pool.free 124")
-T.eq(snap.pool.next_free, "10.10.10.128", "pool.next_free .128")
+T.eq(snap.pool.free, 238, "pool.free 238")
+T.eq(snap.pool.next_free, "10.10.10.2", "pool.next_free .128")
 T.eq(#snap.pool.used_aliases, 0, "pool.used_aliases empty")
 
 T.eq(snap.config.enabled, true, "config.enabled true")
-T.eq(snap.config.pool_start, "10.10.10.128", "config.pool_start")
-T.eq(snap.config.pool_end, "10.10.10.251", "config.pool_end")
+T.eq(snap.config.pool_start, "10.10.10.2", "config.pool_start")
+T.eq(snap.config.pool_end, "10.10.10.239", "config.pool_end")
 T.eq(snap.config.lan_iface, "br-lan", "config.lan_iface")
 T.eq(snap.config.uplink_iface, "eth0", "config.uplink_iface")
 T.eq(snap.config.lan_ip, "192.168.1.252", "detected lan_ip / SNAT target")
@@ -251,22 +256,22 @@ local res, err, code = toggle("192.168.1.161", true)
 T.truthy(res, "bind .161 succeeds: " .. tostring(err) .. " / " .. tostring(code))
 T.eq(res.ok, true, "result.ok")
 T.eq(res.ip, "192.168.1.161", "result.ip")
-T.eq(res.alias, "10.10.10.128", "allocated first pool alias")
+T.eq(res.alias, "10.10.10.2", "allocated first pool alias")
 T.eq(res.enabled, true, "result.enabled")
 T.eq(res.bound, true, "result.bound")
 T.eq(res.changed, true, "result.changed")
 T.contains(res.message, "已绑定", "bind message")
-T.contains(res.message, "10.10.10.128", "bind message alias")
+T.contains(res.message, "10.10.10.2", "bind message alias")
 T.contains(res.message, "192.168.1.161", "bind message ip")
 T.truthy(res.snapshot, "result.snapshot present")
 T.eq(res.snapshot.ok, true, "result.snapshot ok")
 T.eq(res.pool.used, 1, "pool.used 1")
-T.eq(res.pool.free, 123, "pool.free 123")
-T.eq(res.pool.next_free, "10.10.10.129", "next_free .129")
-T.eq(res.pool.used_aliases[1], "10.10.10.128", "used_aliases .128")
+T.eq(res.pool.free, 237, "pool.free 237")
+T.eq(res.pool.next_free, "10.10.10.3", "next_free .129")
+T.eq(res.pool.used_aliases[1], "10.10.10.2", "used_aliases .128")
 T.eq(#res.devices, #res.snapshot.devices, "top-level devices matches snapshot")
 local rd = find_dev(res, "192.168.1.161")
-T.eq(rd.alias, "10.10.10.128", "device row alias updated")
+T.eq(rd.alias, "10.10.10.2", "device row alias updated")
 T.eq(rd.bound, true, "device row bound")
 T.eq(rd.managed, true, "device row managed")
 
@@ -279,111 +284,111 @@ T.truthy(st1, "state loads after bind")
 T.eq(st1.version, 1, "state version 1")
 T.match(st1.updated_at, "^%d%d%d%d%-%d%d%-%d%dT%d%d:%d%d:%d%d[+-]%d%d:%d%d$", "updated_at ISO8601")
 T.eq(st1.updated_at, res.updated_at, "result updated_at matches state")
-T.eq(st1.devices["192.168.1.161"].alias, "10.10.10.128", "state alias")
+T.eq(st1.devices["192.168.1.161"].alias, "10.10.10.2", "state alias")
 T.eq(st1.devices["192.168.1.161"].enabled, true, "state enabled")
 
 local table1 = mock_table()
 T.truthy(table1, "nft table applied")
-T.contains(table1, "ip saddr 10.10.10.0/24 ip daddr 10.10.10.128 dnat ip to 192.168.1.161", "DNAT .128 -> .161 in live table")
+T.contains(table1, "ip saddr 10.10.10.0/24 ip daddr 10.10.10.2 dnat ip to 192.168.1.161", "DNAT .128 -> .161 in live table")
 T.contains(table1, 'oifname "br-lan" ip saddr 10.10.10.0/24 ip daddr { 192.168.1.161 } snat ip to 192.168.1.252', "SNAT only .161")
 T.eq(table1, read_file(NFT_BACKUP), "nft backup equals applied table")
-if addr_has("eth0 10.10.10.128/32 eth0:devportal") then T.ok(true, "/32 added") else T.ok(false, "/32 added") end
-T.not_contains(mock_addr(), "10.10.10.129/32", "no unrelated /32")
+if addr_has("eth0 10.10.10.2/32 eth0:devportal") then T.ok(true, "/32 added") else T.ok(false, "/32 added") end
+T.not_contains(mock_addr(), "10.10.10.3/32", "no unrelated /32")
 local o1 = order_since(mark)
-assert_order(o1, { "nft -c -f ", "nft -f ", "ip addr add 10.10.10.128/32" }, "order: check -> apply -> /32 add")
+assert_order(o1, { "nft -c -f ", "nft -f ", "ip addr add 10.10.10.2/32" }, "order: check -> apply -> /32 add")
 T.not_contains(o1, "fw4", "fw4 untouched")
 
 T.section("toggle: bind second device -> .129; SNAT covers both targets")
 mark = order_mark()
 local res2, err2 = toggle("192.168.1.173", true)
 T.truthy(res2, "bind .173 succeeds: " .. tostring(err2))
-T.eq(res2.alias, "10.10.10.129", "second device gets .129")
+T.eq(res2.alias, "10.10.10.3", "second device gets .129")
 T.eq(res2.pool.used, 2, "pool.used 2")
-T.eq(res2.pool.next_free, "10.10.10.130", "next_free .130")
-T.eq(res2.pool.used_aliases[1], "10.10.10.128", "used sorted 1")
-T.eq(res2.pool.used_aliases[2], "10.10.10.129", "used sorted 2")
+T.eq(res2.pool.next_free, "10.10.10.4", "next_free .130")
+T.eq(res2.pool.used_aliases[1], "10.10.10.2", "used sorted 1")
+T.eq(res2.pool.used_aliases[2], "10.10.10.3", "used sorted 2")
 local table2 = mock_table()
-T.contains(table2, "ip saddr 10.10.10.0/24 ip daddr 10.10.10.129 dnat ip to 192.168.1.173", "DNAT .129 -> .173")
+T.contains(table2, "ip saddr 10.10.10.0/24 ip daddr 10.10.10.3 dnat ip to 192.168.1.173", "DNAT .129 -> .173")
 T.contains(table2, "oifname \"br-lan\" ip saddr 10.10.10.0/24 ip daddr { 192.168.1.161, 192.168.1.173 } snat ip to 192.168.1.252", "SNAT target set covers both enabled")
-T.contains(mock_addr(), "eth0 10.10.10.129/32 eth0:devportal", ".129 /32 added")
+T.contains(mock_addr(), "eth0 10.10.10.3/32 eth0:devportal", ".129 /32 added")
 T.eq(find_dev(res2, "192.168.1.173").online, false, "state-only .173 present offline")
 T.eq(find_dev(res2, "192.168.1.173").bindable, true, "state-only .173 bindable")
 local o2 = order_since(mark)
-assert_order(o2, { "nft -c -f ", "nft -f ", "ip addr add 10.10.10.129/32" }, "second bind order")
+assert_order(o2, { "nft -c -f ", "nft -f ", "ip addr add 10.10.10.3/32" }, "second bind order")
 T.not_contains(o2, "ip addr del", "second bind does not delete")
 
 T.section("toggle: disable .161 keeps alias and removes its /32 before rules")
 mark = order_mark()
 local res3, err3 = toggle("192.168.1.161", false)
 T.truthy(res3, "disable .161 succeeds: " .. tostring(err3))
-T.eq(res3.alias, "10.10.10.128", "disabled result keeps alias")
+T.eq(res3.alias, "10.10.10.2", "disabled result keeps alias")
 T.eq(res3.enabled, false, "disabled result enabled false")
 T.eq(res3.bound, false, "disabled result bound false")
 T.eq(res3.changed, true, "disable changed")
 T.contains(res3.message, "已解除绑定", "disable message")
 T.eq(res3.pool.used, 2, "retained alias still occupies pool")
-T.eq(res3.pool.free, 122, "free 122")
-T.eq(res3.pool.next_free, "10.10.10.130", "next_free still .130 (retained .128 not reusable)")
+T.eq(res3.pool.free, 236, "free 236")
+T.eq(res3.pool.next_free, "10.10.10.4", "next_free still .130 (retained .128 not reusable)")
 local d161b = find_dev(res3, "192.168.1.161")
-T.eq(d161b.alias, "10.10.10.128", "device row retains alias")
+T.eq(d161b.alias, "10.10.10.2", "device row retains alias")
 T.eq(d161b.enabled, false, "device row disabled")
 T.eq(d161b.bound, false, "device row not bound")
 T.eq(d161b.managed, true, "device row managed (alias retained)")
 local st_dis = state_mod.load()
-T.eq(st_dis.devices["192.168.1.161"].alias, "10.10.10.128", "state retains alias")
+T.eq(st_dis.devices["192.168.1.161"].alias, "10.10.10.2", "state retains alias")
 T.eq(st_dis.devices["192.168.1.161"].enabled, false, "state disabled")
-T.not_contains(mock_addr(), "eth0 10.10.10.128/32", ".128 /32 removed")
-T.contains(mock_addr(), "eth0 10.10.10.129/32", ".129 /32 kept")
+T.not_contains(mock_addr(), "eth0 10.10.10.2/32", ".128 /32 removed")
+T.contains(mock_addr(), "eth0 10.10.10.3/32", ".129 /32 kept")
 local table_dis = mock_table()
-T.not_contains(table_dis, "10.10.10.128", "disabled DNAT removed")
+T.not_contains(table_dis, "10.10.10.2", "disabled DNAT removed")
 T.not_contains(table_dis, "192.168.1.161", "disabled target absent")
-T.contains(table_dis, "ip saddr 10.10.10.0/24 ip daddr 10.10.10.129 dnat ip to 192.168.1.173", "remaining DNAT kept")
+T.contains(table_dis, "ip saddr 10.10.10.0/24 ip daddr 10.10.10.3 dnat ip to 192.168.1.173", "remaining DNAT kept")
 T.contains(table_dis, "ip daddr { 192.168.1.173 } snat", "SNAT only remaining target")
 local o3 = order_since(mark)
-assert_order(o3, { "nft -c -f ", "ip addr del 10.10.10.128/32", "nft -f " }, "disable order: check -> /32 del -> rules")
+assert_order(o3, { "nft -c -f ", "ip addr del 10.10.10.2/32", "nft -f " }, "disable order: check -> /32 del -> rules")
 T.not_contains(o3, "ip addr add", "disable does not add /32")
 
 T.section("toggle: re-enable .161 reuses retained .128 (no new allocation)")
 mark = order_mark()
 local res4, err4 = toggle("192.168.1.161", true)
 T.truthy(res4, "re-enable .161 succeeds: " .. tostring(err4))
-T.eq(res4.alias, "10.10.10.128", "reuses retained alias")
+T.eq(res4.alias, "10.10.10.2", "reuses retained alias")
 T.eq(res4.changed, true, "re-enable changed")
 T.contains(res4.message, "已启用", "re-enable message")
 T.eq(res4.pool.used, 2, "used remains 2")
-T.eq(res4.pool.next_free, "10.10.10.130", "next_free remains .130")
-T.contains(mock_addr(), "eth0 10.10.10.128/32 eth0:devportal", ".128 /32 re-added")
-T.contains(mock_table(), "ip saddr 10.10.10.0/24 ip daddr 10.10.10.128 dnat ip to 192.168.1.161", ".128 DNAT restored")
+T.eq(res4.pool.next_free, "10.10.10.4", "next_free remains .130")
+T.contains(mock_addr(), "eth0 10.10.10.2/32 eth0:devportal", ".128 /32 re-added")
+T.contains(mock_table(), "ip saddr 10.10.10.0/24 ip daddr 10.10.10.2 dnat ip to 192.168.1.161", ".128 DNAT restored")
 T.contains(mock_table(), "ip daddr { 192.168.1.161, 192.168.1.173 } snat ip to 192.168.1.252", "SNAT covers both again")
 local o4 = order_since(mark)
-assert_order(o4, { "nft -c -f ", "nft -f ", "ip addr add 10.10.10.128/32" }, "re-enable order: rules before /32")
+assert_order(o4, { "nft -c -f ", "nft -f ", "ip addr add 10.10.10.2/32" }, "re-enable order: rules before /32")
 
 T.section("toggle: explicit alias selection / rebind")
 reset_all()
-local q1, q1e = toggle("192.168.1.161", true, "10.10.10.130")
+local q1, q1e = toggle("192.168.1.161", true, "10.10.10.4")
 T.truthy(q1, "bind with requested alias .130: " .. tostring(q1e))
-T.eq(q1.alias, "10.10.10.130", "requested alias used")
-T.eq(q1.pool.used_aliases[1], "10.10.10.130", "used_aliases only .130")
-T.eq(q1.pool.next_free, "10.10.10.128", "next_free .128 (first free, not after requested)")
-T.not_contains(mock_table(), "10.10.10.128", "no rule for unused .128")
+T.eq(q1.alias, "10.10.10.4", "requested alias used")
+T.eq(q1.pool.used_aliases[1], "10.10.10.4", "used_aliases only .130")
+T.eq(q1.pool.next_free, "10.10.10.2", "next_free .128 (first free, not after requested)")
+T.not_contains(mock_table(), "10.10.10.2", "no rule for unused .128")
 
 local q2, q2e = toggle("192.168.1.173", true)
 T.truthy(q2, "auto allocate skips requested .130: " .. tostring(q2e))
-T.eq(q2.alias, "10.10.10.128", "auto allocation picks .128")
+T.eq(q2.alias, "10.10.10.2", "auto allocation picks .128")
 
-local q3, q3err, q3code = toggle("192.168.1.78", true, "10.10.10.128")
+local q3, q3err, q3code = toggle("192.168.1.78", true, "10.10.10.2")
 T.eq(q3, nil, "requested occupied alias rejected")
 T.contains(q3err, "已被占用", "occupied alias error")
 T.eq(q3code, "conflict", "occupied alias code conflict")
 T.eq(state_mod.load().devices["192.168.1.78"], nil, "failed requested bind leaves no state entry")
-T.not_contains(mock_addr(), "eth0 10.10.10.129/32", "no /32 for failed bind")
+T.not_contains(mock_addr(), "eth0 10.10.10.3/32", "no /32 for failed bind")
 
 local q4, q4err, q4code = toggle("192.168.1.78", true, "10.10.10.252")
 T.eq(q4, nil, "fixed alias rejected")
 T.eq(q4code, "invalid", "fixed alias code invalid")
 T.contains(q4err, "固定系统地址", "fixed alias message")
 
-local q5, q5err, q5code = toggle("192.168.1.78", true, "10.10.10.127")
+local q5, q5err, q5code = toggle("192.168.1.78", true, "10.10.10.1")
 T.eq(q5, nil, "alias below pool rejected")
 T.eq(q5code, "invalid", "below-pool code invalid")
 
@@ -392,40 +397,40 @@ T.eq(q6, nil, ".254 fixed rejected")
 T.eq(q6code, "invalid", ".254 code invalid")
 T.contains(q6err, "固定系统地址", ".254 message")
 
-local q7, q7e = toggle("192.168.1.78", true, "10.10.10.129")
+local q7, q7e = toggle("192.168.1.78", true, "10.10.10.3")
 T.truthy(q7, "manual bind for undiscovered device .78: " .. tostring(q7e))
-T.eq(q7.alias, "10.10.10.129", "manual alias .129")
-T.eq(find_dev(q7, "192.168.1.78").alias, "10.10.10.129", "manual .78 appears in snapshot")
+T.eq(q7.alias, "10.10.10.3", "manual alias .129")
+T.eq(find_dev(q7, "192.168.1.78").alias, "10.10.10.3", "manual .78 appears in snapshot")
 T.eq(q7.pool.used, 3, "used 3")
-T.eq(q7.pool.next_free, "10.10.10.131", "next_free .131")
+T.eq(q7.pool.next_free, "10.10.10.5", "next_free .131")
 
 -- Rebind .78 from .129 to .131 while enabled.
 mark = order_mark()
-local q8, q8e = toggle("192.168.1.78", true, "10.10.10.131")
+local q8, q8e = toggle("192.168.1.78", true, "10.10.10.5")
 T.truthy(q8, "rebind .78 .129 -> .131: " .. tostring(q8e))
-T.eq(q8.alias, "10.10.10.131", "rebind result alias")
+T.eq(q8.alias, "10.10.10.5", "rebind result alias")
 T.eq(q8.changed, true, "rebind changed")
 T.eq(q8.pool.used, 3, "used stays 3 after rebind")
-T.eq(q8.pool.used_aliases[1], "10.10.10.128", "used .128")
-T.eq(q8.pool.used_aliases[2], "10.10.10.130", "used .130")
-T.eq(q8.pool.used_aliases[3], "10.10.10.131", "used .131")
-T.eq(q8.pool.next_free, "10.10.10.129", "released .129 becomes next_free")
-T.not_contains(mock_addr(), "eth0 10.10.10.129/32", "old .129 /32 removed")
-T.contains(mock_addr(), "eth0 10.10.10.131/32 eth0:devportal", "new .131 /32 added")
-T.contains(mock_table(), "ip saddr 10.10.10.0/24 ip daddr 10.10.10.131 dnat ip to 192.168.1.78", "rebind DNAT")
-T.not_contains(mock_table(), "10.10.10.129", "old .129 rule gone")
-T.eq(state_mod.load().devices["192.168.1.78"].alias, "10.10.10.131", "state rebind alias")
+T.eq(q8.pool.used_aliases[1], "10.10.10.2", "used .128")
+T.eq(q8.pool.used_aliases[2], "10.10.10.4", "used .130")
+T.eq(q8.pool.used_aliases[3], "10.10.10.5", "used .131")
+T.eq(q8.pool.next_free, "10.10.10.3", "released .129 becomes next_free")
+T.not_contains(mock_addr(), "eth0 10.10.10.3/32", "old .129 /32 removed")
+T.contains(mock_addr(), "eth0 10.10.10.5/32 eth0:devportal", "new .131 /32 added")
+T.contains(mock_table(), "ip saddr 10.10.10.0/24 ip daddr 10.10.10.5 dnat ip to 192.168.1.78", "rebind DNAT")
+T.not_contains(mock_table(), "10.10.10.3", "old .129 rule gone")
+T.eq(state_mod.load().devices["192.168.1.78"].alias, "10.10.10.5", "state rebind alias")
 local o8 = order_since(mark)
-assert_order(o8, { "nft -c -f ", "ip addr del 10.10.10.129/32", "nft -f ", "ip addr add 10.10.10.131/32" }, "rebind ordering")
+assert_order(o8, { "nft -c -f ", "ip addr del 10.10.10.3/32", "nft -f ", "ip addr add 10.10.10.5/32" }, "rebind ordering")
 
 -- Disable .78 retains .131; re-enable without alias reuses .131.
 local q9, q9e = toggle("192.168.1.78", false)
 T.truthy(q9, "disable .78: " .. tostring(q9e))
-T.eq(q9.alias, "10.10.10.131", "disabled .78 keeps .131")
+T.eq(q9.alias, "10.10.10.5", "disabled .78 keeps .131")
 T.eq(q9.pool.used, 3, "used still 3")
 local q10, q10e = toggle("192.168.1.78", true)
 T.truthy(q10, "re-enable .78: " .. tostring(q10e))
-T.eq(q10.alias, "10.10.10.131", "re-enable reuses .131")
+T.eq(q10.alias, "10.10.10.5", "re-enable reuses .131")
 
 T.section("toggle: invalid parameters are rejected with no state/live change")
 local pre_state = read_file(STATE_PATH)
@@ -471,17 +476,17 @@ reset_all()
 write_file(CONF, [[
 config devportal 'main'
 	option enabled '1'
-	option pool_start '10.10.10.250'
-	option pool_end '10.10.10.251'
+	option pool_start '10.10.10.124'
+	option pool_end '10.10.10.125'
 	option lan_iface 'br-lan'
 	option uplink_iface 'eth0'
 ]])
 local e1, e1e = toggle("192.168.1.161", true)
 T.truthy(e1, "bind .250: " .. tostring(e1e))
-T.eq(e1.alias, "10.10.10.250", "pool custom first .250")
+T.eq(e1.alias, "10.10.10.124", "pool custom first .250")
 local e2, e2e = toggle("192.168.1.173", true)
 T.truthy(e2, "bind .251: " .. tostring(e2e))
-T.eq(e2.alias, "10.10.10.251", "pool custom second .251")
+T.eq(e2.alias, "10.10.10.125", "pool custom second .251")
 T.eq(e2.pool.free, 0, "pool free 0")
 T.eq(e2.pool.total, 2, "pool total 2")
 T.eq(e2.pool.next_free, "", "next_free empty when full")
@@ -492,11 +497,11 @@ local e3, e3err, e3code = toggle("192.168.1.78", true)
 T.eq(e3, nil, "third bind fails on exhaustion")
 T.eq(e3code, "conflict", "exhaustion code conflict")
 T.contains(e3err, "耗尽", "exhaustion message")
-T.contains(e3err, "10.10.10.250", "exhaustion message range")
+T.contains(e3err, "10.10.10.124", "exhaustion message range")
 T.eq(read_file(STATE_PATH), e_pre_state, "exhaustion leaves state untouched")
 T.eq(mock_addr(), e_pre_addr, "exhaustion leaves addresses untouched")
 T.eq(mock_table(), e_pre_table, "exhaustion leaves table untouched")
-local e4, e4err, e4code = toggle("192.168.1.78", true, "10.10.10.250")
+local e4, e4err, e4code = toggle("192.168.1.78", true, "10.10.10.124")
 T.eq(e4, nil, "requested full-pool alias rejected")
 T.eq(e4code, "conflict", "requested full-pool code conflict")
 T.contains(e4err, "已被占用", "requested full-pool message")
@@ -519,13 +524,13 @@ T.contains(tostring(f1err), "已回滚状态并恢复上一次规则", "rollback
 local post_st = state_mod.load()
 T.truthy(post_st, "state still valid after rollback")
 T.eq(post_st.devices["192.168.1.173"], nil, "failed device not in state")
-T.eq(post_st.devices["192.168.1.161"].alias, "10.10.10.128", "previous binding kept")
+T.eq(post_st.devices["192.168.1.161"].alias, "10.10.10.2", "previous binding kept")
 T.eq(post_st.devices["192.168.1.161"].enabled, true, "previous binding still enabled")
 T.eq(post_st.updated_at, pre_st.updated_at, "updated_at rolled back")
 T.eq(read_file(STATE_PATH), pre_state_raw, "state file byte-identical after rollback")
 T.eq(mock_addr(), pre_addr_raw, "addresses unchanged after check failure")
 T.eq(mock_table(), pre_table_raw, "table unchanged after check failure")
-T.not_contains(mock_addr(), "10.10.10.129/32", "no new alias after failed enable")
+T.not_contains(mock_addr(), "10.10.10.3/32", "no new alias after failed enable")
 local of1 = order_since(mark)
 T.contains(of1, "nft -c -f ", "check attempted")
 T.contains(of1, "nft -f ", "rollback re-applied previous rules")
@@ -563,14 +568,14 @@ T.eq(f3code, "apply_failed", "disable apply failure code")
 T.contains(tostring(f3err), "已回滚状态并恢复上一次规则", "disable rollback reported")
 local post3 = state_mod.load()
 T.eq(post3.devices["192.168.1.161"].enabled, true, "disable rolled back: .161 still enabled")
-T.eq(post3.devices["192.168.1.161"].alias, "10.10.10.128", "disable rollback alias kept")
+T.eq(post3.devices["192.168.1.161"].alias, "10.10.10.2", "disable rollback alias kept")
 T.eq(post3.devices["192.168.1.173"].enabled, true, ".173 still enabled")
 T.eq(post3.updated_at, pre2_st.updated_at, "disable rollback updated_at restored")
 T.eq(read_file(STATE_PATH), pre2_state_raw, "state byte-identical after disable rollback")
 T.eq(sorted_lines(mock_addr()), sorted_lines(pre2_addr_raw), ".128 /32 re-added by rollback")
 T.eq(mock_table(), pre2_table_raw, "rules restored after disable rollback")
 local of3 = order_since(mark)
-assert_order(of3, { "ip addr del 10.10.10.128/32", "nft -f ", "nft -f ", "ip addr add 10.10.10.128/32" }, "disable failure: del -> failed apply -> rollback rules -> re-add /32")
+assert_order(of3, { "ip addr del 10.10.10.2/32", "nft -f ", "nft -f ", "ip addr add 10.10.10.2/32" }, "disable failure: del -> failed apply -> rollback rules -> re-add /32")
 
 T.section("apply failure rollback: persistent nft -c failure (rollback also fails)")
 write_file(MOCK .. "/nft_check_fail", "1")
@@ -590,7 +595,7 @@ T.section("corrupt state: readable error, no half rules, file not overwritten")
 local good_state_raw = read_file(STATE_PATH)
 local good_table = mock_table()
 local good_addr = mock_addr()
-write_state_raw('{"version":1,"devices":{"192.168.1.161":{"alias":"10.10.10.128",')
+write_state_raw('{"version":1,"devices":{"192.168.1.161":{"alias":"10.10.10.2",')
 local csnap, cerr, ccode = snapshot()
 T.eq(csnap, nil, "snapshot nil on corrupt state")
 T.eq(ccode, "state", "snapshot corrupt code")
@@ -599,7 +604,7 @@ local ctog, cterr, ctcode = toggle("192.168.1.173", true)
 T.eq(ctog, nil, "toggle nil on corrupt state")
 T.eq(ctcode, "state", "toggle corrupt code")
 T.contains(tostring(cterr), "状态文件损坏", "toggle corrupt message")
-T.contains(read_file(STATE_PATH), '"alias":"10.10.10.128"', "corrupt state not silently overwritten")
+T.contains(read_file(STATE_PATH), '"alias":"10.10.10.2"', "corrupt state not silently overwritten")
 T.eq(mock_table(), good_table, "corrupt state leaves table untouched")
 T.eq(mock_addr(), good_addr, "corrupt state leaves addresses untouched")
 write_file(STATE_PATH, good_state_raw) -- restore
@@ -619,14 +624,14 @@ local ds_pre_table = mock_table()
 local okac, acerr = core.apply_current()
 T.eq(okac, true, "apply-current when disabled cleans up: " .. tostring(acerr))
 T.eq(mock_table(), nil, "table removed when globally disabled")
-T.not_contains(mock_addr(), "10.10.10.128/32", "pool /32 removed when globally disabled")
+T.not_contains(mock_addr(), "10.10.10.2/32", "pool /32 removed when globally disabled")
 T.eq(read_file(STATE_PATH), ds_pre_state, "state preserved when globally disabled")
 -- restore enabled config and re-apply from state
 write_file(CONF, DEFAULT_CONFIG)
 local okac2, acerr2 = core.apply_current()
 T.eq(okac2, true, "apply-current re-applies saved state: " .. tostring(acerr2))
 T.contains(mock_table() or "", "dnat ip to 192.168.1.161", "table rebuilt from saved enabled state")
-T.contains(mock_addr(), "eth0 10.10.10.128/32 eth0:devportal", "/32 rebuilt from saved state")
+T.contains(mock_addr(), "eth0 10.10.10.2/32 eth0:devportal", "/32 rebuilt from saved state")
 T.eq(ds_pre_table ~= nil, true, "prior table existed before disabled cleanup")
 
 T.section("apply-current: rebuild, clean stale /32, keep state; zero-enabled cleanup")
@@ -635,49 +640,49 @@ T.eq(state_mod.save({
 	version = 1,
 	updated_at = "2026-12-25T16:00:00+08:00",
 	devices = {
-		["192.168.1.161"] = { alias = "10.10.10.128", enabled = true },
-		["192.168.1.173"] = { alias = "10.10.10.129", enabled = false },
+		["192.168.1.161"] = { alias = "10.10.10.2", enabled = true },
+		["192.168.1.173"] = { alias = "10.10.10.3", enabled = false },
 	},
 }), true, "seed state for apply-current")
 write_file(MOCK .. "/addresses", fixture("addresses.txt")
-	.. "eth0 10.10.10.150/32 eth0:devportal\neth0 10.10.10.129/32 eth0:devportal\n")
+	.. "eth0 10.10.10.24/32 eth0:devportal\neth0 10.10.10.3/32 eth0:devportal\n")
 local ac2, ac2err = core.apply_current()
 T.eq(ac2, true, "apply-current rebuilds live state: " .. tostring(ac2err))
-T.contains(mock_table() or "", "ip saddr 10.10.10.0/24 ip daddr 10.10.10.128 dnat ip to 192.168.1.161", "apply-current DNAT from state")
-T.not_contains(mock_table() or "", "10.10.10.129", "disabled alias not in rebuilt rules")
-T.not_contains(mock_addr(), "eth0 10.10.10.150/32", "stale .150 /32 cleaned on apply-current")
-T.not_contains(mock_addr(), "eth0 10.10.10.129/32", "stale /32 for disabled alias cleaned")
-T.contains(mock_addr(), "eth0 10.10.10.128/32 eth0:devportal", "enabled /32 present after apply-current")
+T.contains(mock_table() or "", "ip saddr 10.10.10.0/24 ip daddr 10.10.10.2 dnat ip to 192.168.1.161", "apply-current DNAT from state")
+T.not_contains(mock_table() or "", "10.10.10.3", "disabled alias not in rebuilt rules")
+T.not_contains(mock_addr(), "eth0 10.10.10.24/32", "stale .150 /32 cleaned on apply-current")
+T.not_contains(mock_addr(), "eth0 10.10.10.3/32", "stale /32 for disabled alias cleaned")
+T.contains(mock_addr(), "eth0 10.10.10.2/32 eth0:devportal", "enabled /32 present after apply-current")
 T.eq(state_mod.load().updated_at, "2026-12-25T16:00:00+08:00", "apply-current does not rewrite state")
 local ac2_order = mock_order()
-assert_order(ac2_order, { "nft -c -f ", "ip addr del 10.10.10.129/32", "ip addr del 10.10.10.150/32", "nft -f ", "ip addr add 10.10.10.128/32" }, "apply-current reconciliation order")
+assert_order(ac2_order, { "nft -c -f ", "ip addr del 10.10.10.24/32", "ip addr del 10.10.10.3/32", "nft -f ", "ip addr add 10.10.10.2/32" }, "apply-current reconciliation order")
 
 -- zero enabled: clean table and pool /32
 reset_all()
 T.eq(state_mod.save({
 	version = 1,
 	updated_at = "2026-12-25T16:05:00+08:00",
-	devices = { ["192.168.1.161"] = { alias = "10.10.10.128", enabled = false } },
+	devices = { ["192.168.1.161"] = { alias = "10.10.10.2", enabled = false } },
 }), true, "seed disabled-only state")
 write_file(MOCK .. "/nft_table", "old table\n")
-write_file(MOCK .. "/addresses", fixture("addresses.txt") .. "eth0 10.10.10.128/32 eth0:devportal\n")
+write_file(MOCK .. "/addresses", fixture("addresses.txt") .. "eth0 10.10.10.2/32 eth0:devportal\n")
 local ac3, ac3err = core.apply_current()
 T.eq(ac3, true, "apply-current zero-enabled cleanup: " .. tostring(ac3err))
 T.eq(mock_table(), nil, "zero-enabled boot removes table")
-T.not_contains(mock_addr(), "10.10.10.128/32", "zero-enabled boot removes pool /32")
-T.eq(state_mod.load().devices["192.168.1.161"].alias, "10.10.10.128", "zero-enabled cleanup keeps state alias")
+T.not_contains(mock_addr(), "10.10.10.2/32", "zero-enabled boot removes pool /32")
+T.eq(state_mod.load().devices["192.168.1.161"].alias, "10.10.10.2", "zero-enabled cleanup keeps state alias")
 
 T.section("apply-current/stop on corrupt state or invalid config")
 reset_all()
 write_state_raw("{corrupt")
 write_file(MOCK .. "/nft_table", "keep-me\n")
-write_file(MOCK .. "/addresses", fixture("addresses.txt") .. "eth0 10.10.10.128/32 eth0:devportal\n")
+write_file(MOCK .. "/addresses", fixture("addresses.txt") .. "eth0 10.10.10.2/32 eth0:devportal\n")
 local ac4, ac4err, ac4code = core.apply_current()
 T.eq(ac4, nil, "apply-current refuses corrupt state")
 T.eq(ac4code, "state", "apply-current corrupt code")
 T.contains(tostring(ac4err), "状态文件损坏", "apply-current corrupt message")
 T.eq(mock_table(), "keep-me\n", "corrupt state preserves previous table for diagnosis")
-T.contains(mock_addr(), "eth0 10.10.10.128/32", "corrupt state preserves addresses")
+T.contains(mock_addr(), "eth0 10.10.10.2/32", "corrupt state preserves addresses")
 T.eq(read_file(STATE_PATH), "{corrupt", "corrupt state file untouched by apply-current")
 
 -- disabled config + corrupt state: cleanup still happens
@@ -685,7 +690,7 @@ write_file(CONF, (DEFAULT_CONFIG:gsub("option enabled '1'", "option enabled '0'"
 local ac5, ac5err = core.apply_current()
 T.eq(ac5, true, "disabled config cleans up even with corrupt state: " .. tostring(ac5err))
 T.eq(mock_table(), nil, "table removed despite corrupt state")
-T.not_contains(mock_addr(), "10.10.10.128/32", "pool /32 removed despite corrupt state")
+T.not_contains(mock_addr(), "10.10.10.2/32", "pool /32 removed despite corrupt state")
 T.eq(read_file(STATE_PATH), "{corrupt", "cleanup leaves corrupt state untouched")
 
 -- stop with invalid config falls back to safe defaults and still cleans up
@@ -693,12 +698,12 @@ reset_all()
 write_file(CONF, "config devportal 'main'\n\toption pool_start '10.10.10.252'\n\toption pool_end '10.10.10.253'\n")
 write_state_raw("{corrupt")
 write_file(MOCK .. "/nft_table", "old-table\n")
-write_file(MOCK .. "/addresses", fixture("addresses.txt") .. "eth0 10.10.10.128/32 eth0:devportal\neth0 10.10.10.150/32 eth0:devportal\n")
+write_file(MOCK .. "/addresses", fixture("addresses.txt") .. "eth0 10.10.10.2/32 eth0:devportal\neth0 10.10.10.24/32 eth0:devportal\n")
 local stp, stperr = core.stop()
 T.eq(stp, true, "stop with invalid config: " .. tostring(stperr))
 T.eq(mock_table(), nil, "stop removes table")
-T.not_contains(mock_addr(), "10.10.10.128/32", "stop removes pool /32 .128")
-T.not_contains(mock_addr(), "10.10.10.150/32", "stop removes pool /32 .150")
+T.not_contains(mock_addr(), "10.10.10.2/32", "stop removes pool /32 .128")
+T.not_contains(mock_addr(), "10.10.10.24/32", "stop removes pool /32 .150")
 T.contains(mock_addr(), "eth0 10.10.10.252/24", "stop keeps management /24")
 T.eq(read_file(STATE_PATH), "{corrupt", "stop does not touch state")
 
@@ -707,36 +712,36 @@ reset_all()
 T.eq(state_mod.save({
 	version = 1,
 	updated_at = "2026-12-25T16:10:00+08:00",
-	devices = { ["192.168.1.161"] = { alias = "10.10.10.128", enabled = true } },
+	devices = { ["192.168.1.161"] = { alias = "10.10.10.2", enabled = true } },
 }), true, "seed state .128")
 write_file(CONF, [[
 config devportal 'main'
 	option enabled '1'
-	option pool_start '10.10.10.130'
-	option pool_end '10.10.10.150'
+	option pool_start '10.10.10.4'
+	option pool_end '10.10.10.24'
 	option lan_iface 'br-lan'
 	option uplink_iface 'eth0'
 ]])
-write_file(MOCK .. "/addresses", fixture("addresses.txt") .. "eth0 10.10.10.200/32 eth0:devportal\n")
+write_file(MOCK .. "/addresses", fixture("addresses.txt") .. "eth0 10.10.10.74/32 eth0:devportal\n")
 local ac6, ac6err, ac6code = core.apply_current()
 T.eq(ac6, nil, "apply-current rejects out-of-pool enabled alias")
 T.eq(ac6code, "config", "out-of-pool code config")
 T.contains(tostring(ac6err), "不在可用池", "out-of-pool message")
 T.eq(mock_table(), nil, "no table applied when render fails")
-T.contains(mock_addr(), "eth0 10.10.10.200/32", "no live change when render fails")
+T.contains(mock_addr(), "eth0 10.10.10.74/32", "no live change when render fails")
 
 T.section("pool shrink: explicit alias can recover a retained out-of-pool alias")
 reset_all()
 T.eq(state_mod.save({
 	version = 1,
 	updated_at = "2026-12-25T16:15:00+08:00",
-	devices = { ["192.168.1.161"] = { alias = "10.10.10.128", enabled = true } },
+	devices = { ["192.168.1.161"] = { alias = "10.10.10.2", enabled = true } },
 }), true, "seed retained out-of-pool alias")
 write_file(CONF, [[
 config devportal 'main'
 	option enabled '1'
-	option pool_start '10.10.10.130'
-	option pool_end '10.10.10.150'
+	option pool_start '10.10.10.4'
+	option pool_end '10.10.10.24'
 	option lan_iface 'br-lan'
 	option uplink_iface 'eth0'
 ]])
@@ -744,14 +749,14 @@ local shr1, shrerr1, shrcode1 = toggle("192.168.1.161", true)
 T.eq(shr1, nil, "no silent rebind without explicit alias")
 T.eq(shrcode1, "conflict", "out-of-pool without requested alias is conflict")
 T.contains(tostring(shrerr1), "请显式选择", "conflict asks for explicit alias")
-T.eq(state_mod.load().devices["192.168.1.161"].alias, "10.10.10.128", "failed toggle keeps old state")
-local shr2, shrerr2 = toggle("192.168.1.161", true, "10.10.10.130")
+T.eq(state_mod.load().devices["192.168.1.161"].alias, "10.10.10.2", "failed toggle keeps old state")
+local shr2, shrerr2 = toggle("192.168.1.161", true, "10.10.10.4")
 T.truthy(shr2, "explicit alias recovers out-of-pool retained alias: " .. tostring(shrerr2))
-T.eq(shr2.alias, "10.10.10.130", "result reports new alias")
-T.eq(state_mod.load().devices["192.168.1.161"].alias, "10.10.10.130", "state uses explicit alias")
-T.contains(mock_table() or "", "10.10.10.130 dnat ip to 192.168.1.161", "new DNAT applied")
-T.not_contains(mock_table() or "", "10.10.10.128", "old out-of-pool alias removed from rules")
-T.contains(mock_addr(), "eth0 10.10.10.130/32 eth0:devportal", "new /32 applied")
+T.eq(shr2.alias, "10.10.10.4", "result reports new alias")
+T.eq(state_mod.load().devices["192.168.1.161"].alias, "10.10.10.4", "state uses explicit alias")
+T.contains(mock_table() or "", "10.10.10.4 dnat ip to 192.168.1.161", "new DNAT applied")
+T.not_contains(mock_table() or "", "10.10.10.2", "old out-of-pool alias removed from rules")
+T.contains(mock_addr(), "eth0 10.10.10.4/32 eth0:devportal", "new /32 applied")
 
 T.section("topology errors: no live change")
 reset_all()

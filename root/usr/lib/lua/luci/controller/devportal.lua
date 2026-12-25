@@ -281,8 +281,8 @@ local function valid_alias(value)
 		return false, "别名必须位于 10.10.10.0/24 网段内"
 	end
 	local last = tonumber(value:match("^10%.10%.10%.(%d+)$") or "")
-	if last < 1 or last > 251 then
-		return false, "别名必须位于 10.10.10.1–251 范围内（.252–.254 为系统保留地址）"
+	if last < 2 or last > 239 then
+		return false, "别名必须位于 10.10.10.2–239 范围内（.252–.254 为系统保留地址）"
 	end
 	return true
 end

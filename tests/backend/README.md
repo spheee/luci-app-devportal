@@ -53,7 +53,7 @@ variables point the production modules at them.
 | `test_util.lua` | IPv4 validation/conversion, ranges, bool parsing, ISO-8601, UCI unquote/parse, shell capture |
 | `test_state.lua` | missing state, schema, 0700/0600 permissions, atomic save (no temp leftovers), `devices:{}` object, alias retention, corrupt-file errors, duplicate/self/fixed-alias validation, re-entrant + cross-process lock timeout |
 | `test_devices.lua` | lease/static/neighbour/address parsers, merge precedence, ghost exclusion (FAILED/INCOMPLETE with/without lease), STALE/online semantics, 192.168.1.252 self row non-bindable, state-only manual bindings, sorting |
-| `test_rules.lua` | pool 128–251 and fixed .252–.254 protection, alias/target validation, allocation skips state aliases (incl. disabled) and host addresses, pool exhaustion, nft rendering (enabled only, SNAT target set, zero-enabled empty chains, no fw4) |
+| `test_rules.lua` | pool 2–239 and fixed .252–.254 protection, alias/target validation, allocation skips state aliases (incl. disabled) and host addresses, pool exhaustion, nft rendering (enabled only, SNAT target set, zero-enabled empty chains, no fw4) |
 | `test_core.lua` | snapshot shape (devices/system/pool/config/counts), toggle bind/disable/re-enable/rebind/requested alias, invalid params, pool exhaustion, apply-failure rollback (nft check / nft apply, enable / disable / persistent failure), corrupt state, global disabled cleanup, apply-current rebuild + stale /32 cleanup, stop fallback, topology errors |
 | `test_cli.sh` | `apply_cli.lua snapshot/toggle/stop/apply-current`, corrupt state behaviour, usage errors — the same entry points `/etc/init.d/devportal` uses |
 | `test_apply.sh` | `apply.sh` ordering via mock logs: check → /32 del → rules → /32 add, stale cleanup, stop scope (only uplink pool /32 + devportal table), nft check/apply failure, argv injection rejection, flock serialization |
@@ -62,7 +62,7 @@ variables point the production modules at them.
 ## Notes
 
 * `apply.sh` is invoked with explicit `--uplink/--lan/--pool-start/--pool-end`
-  by `rules.lua`; direct CLI use defaults to `eth0 / br-lan / 10.10.10.128–251`.
+  by `rules.lua`; direct CLI use defaults to `eth0 / br-lan / 10.10.10.2–239`.
 * `DEVPORTAL_*` overrides (`CONFIG`, `STATE`, `LOCK`, `NFT_FILE`, `APPLY_SH`,
   `DHCP_LEASES`) exist for tests; production code uses the documented `/etc`,
   `/var/lock` and `/usr/share/devportal` paths.

@@ -26,6 +26,10 @@ for mode in one two zero; do
 done
 
 before=$(nft list tables 2>&1)
+had_devportal=0
+case "$before" in
+	*"table inet devportal"*) had_devportal=1 ;;
+esac
 echo "nft version: $(nft --version 2>&1)"
 for mode in one two zero; do
 	if nft -c -f "$WORK/$mode.nft" 2>"$WORK/$mode.err"; then
@@ -36,10 +40,17 @@ for mode in one two zero; do
 done
 after=$(nft list tables 2>&1)
 if [ "$before" = "$after" ]; then pass; else fail "nft list tables changed after check-only runs"; fi
-case "$after" in
-	*"table inet devportal"*) fail "devportal table leaked into live ruleset" ;;
-	*) pass ;;
-esac
+if [ "$had_devportal" = 1 ]; then
+	# A live devportal table is expected on a configured iStoreOS. The
+	# before/after equality check above is the real leak check in that case.
+	echo "note: pre-existing devportal table present; skipping empty-ruleset assumption"
+	pass
+else
+	case "$after" in
+		*"table inet devportal"*) fail "devportal table leaked into live ruleset" ;;
+		*) pass ;;
+	esac
+fi
 
 echo
 echo "test_nft_syntax: $PASS passed, $FAIL failed"

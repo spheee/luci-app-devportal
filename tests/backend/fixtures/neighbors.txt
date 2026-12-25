@@ -13,4 +13,4 @@
 192.168.1.252 dev br-lan lladdr 02:DA:7A:00:00:01 REACHABLE
 10.10.10.253 dev eth0 lladdr 02:da:7a:00:00:17 REACHABLE
 10.10.10.254 dev eth0 lladdr 02:da:7a:00:00:0a REACHABLE
-10.10.10.20 dev eth0 lladdr 02:00:00:00:00:20 STALE
+10.10.10.240 dev eth0 lladdr 02:00:00:00:00:20 STALE

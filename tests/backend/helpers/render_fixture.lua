@@ -14,7 +14,7 @@ if mode == "one" then
 		version = 1,
 		updated_at = "2026-12-25T15:00:00+08:00",
 		devices = {
-			["192.168.1.161"] = { alias = "10.10.10.128", enabled = true },
+			["192.168.1.161"] = { alias = "10.10.10.2", enabled = true },
 		},
 	}
 elseif mode == "zero" then
@@ -22,7 +22,7 @@ elseif mode == "zero" then
 		version = 1,
 		updated_at = "2026-12-25T15:00:00+08:00",
 		devices = {
-			["192.168.1.161"] = { alias = "10.10.10.128", enabled = false },
+			["192.168.1.161"] = { alias = "10.10.10.2", enabled = false },
 		},
 	}
 else
@@ -30,9 +30,9 @@ else
 		version = 1,
 		updated_at = "2026-12-25T15:00:00+08:00",
 		devices = {
-			["192.168.1.161"] = { alias = "10.10.10.128", enabled = true },
-			["192.168.1.78"] = { alias = "10.10.10.130", enabled = true },
-			["192.168.1.173"] = { alias = "10.10.10.129", enabled = false },
+			["192.168.1.161"] = { alias = "10.10.10.2", enabled = true },
+			["192.168.1.78"] = { alias = "10.10.10.4", enabled = true },
+			["192.168.1.173"] = { alias = "10.10.10.3", enabled = false },
 		},
 	}
 end
@@ -41,8 +41,8 @@ local script, entries = rules.render(state, {
 	lan_iface = "br-lan",
 	uplink_iface = "eth0",
 	snat_ip = "192.168.1.252",
-	pool_start = "10.10.10.128",
-	pool_end = "10.10.10.251",
+	pool_start = "10.10.10.2",
+	pool_end = "10.10.10.239",
 })
 if not script then
 	io.stderr:write("render failed: " .. tostring(entries) .. "\n")

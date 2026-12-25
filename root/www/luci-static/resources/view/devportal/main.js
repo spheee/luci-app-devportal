@@ -16,8 +16,8 @@
  */
 
 var ALIAS_PREFIX = '10.10.10.';
-var POOL_FALLBACK_START = 128;
-var POOL_FALLBACK_END = 251;
+var POOL_FALLBACK_START = 2;
+var POOL_FALLBACK_END = 239;
 var POLL_INTERVAL = 12;
 
 /* ------------------------------------------------------------------ */
@@ -430,7 +430,7 @@ return view.extend({
 							'<div class="dv-prefix-text">' +
 								'<small>Tailscale 前缀</small>' +
 								'<b class="dv-mono">10.10.10.0/24</b>' +
-								'<span class="dv-prefix-note">别名池 <span class="dv-mono" data-pool-range>10.10.10.128 – 251</span></span>' +
+								'<span class="dv-prefix-note">别名池 <span class="dv-mono" data-pool-range>10.10.10.2 – 239</span></span>' +
 							'</div>' +
 						'</div>' +
 						'<div class="dv-head-meta">' +
@@ -675,7 +675,7 @@ return view.extend({
 			var ip = d.ip;
 			var st = deviceState(d);
 			var busy = state.busyIp === ip;
-			var free = st === 'unbound' ? freeAliases(state.snapshot) : [];
+			var free = (st === 'unbound' || st === 'bound') ? freeAliases(state.snapshot) : [];
 			var noFree = st === 'unbound' && !free.length;
 			var dis = busy ? ' disabled' : '';
 			var cancelBtn = '<button type="button" class="dv-icon-btn" data-action="cancel" aria-label="取消选择"' + dis + '>×</button>';
@@ -689,11 +689,16 @@ return view.extend({
 			var controls = '';
 
 			if (st === 'bound') {
+				var changeOptions = '<option value="' + esc(d.alias) + '" selected>' + esc(d.alias) + ' · 当前</option>';
+				changeOptions += free.map(function(alias) {
+					return '<option value="' + esc(alias) + '">' + esc(alias) + '</option>';
+				}).join('');
+				var aliasSelectDisabled = (busy || !free.length) ? ' disabled' : '';
+				var aliasSelectTitle = free.length ? '选择其他别名会立即更换' : '没有空闲别名可更换';
 				controls = '<div class="dv-action-controls">' +
-					'<span class="dv-alias-chip is-on dv-action-alias">' + esc(d.alias) + '</span>' +
+					'<select id="dv-alias" class="dv-select" data-role="bound-alias-select" data-ip="' + esc(ip) + '" aria-label="Tailscale 别名，选择其他别名会立即更换" title="' + aliasSelectTitle + '"' + aliasSelectDisabled + '>' + changeOptions + '</select>' +
 					'<button type="button" class="dv-switch" role="switch" aria-checked="true" data-action="toggle-switch" data-ip="' + esc(ip) + '" aria-label="启用映射：' + esc(d.alias) + ' → ' + esc(ip) + '（当前已启用）"' + dis + '><span class="dv-switch-thumb" aria-hidden="true"></span></button>' +
 					'<span class="dv-switch-label" aria-hidden="true">' + (busy ? '处理中…' : '已启用') + '</span>' +
-					'<button type="button" class="dv-btn dv-btn-danger" data-action="unbind" data-ip="' + esc(ip) + '"' + dis + '>' + (busy ? '处理中…' : '解除绑定') + '</button>' +
 					cancelBtn +
 				'</div>';
 			} else if (st === 'disabled') {
@@ -701,12 +706,11 @@ return view.extend({
 					'<span class="dv-alias-chip is-off dv-action-alias">' + esc(d.alias) + '</span>' +
 					'<button type="button" class="dv-switch" role="switch" aria-checked="false" data-action="toggle-switch" data-ip="' + esc(ip) + '" aria-label="启用映射：' + esc(d.alias) + ' → ' + esc(ip) + '（当前已停用）"' + dis + '><span class="dv-switch-thumb" aria-hidden="true"></span></button>' +
 					'<span class="dv-switch-label" aria-hidden="true">' + (busy ? '处理中…' : '已停用') + '</span>' +
-					'<button type="button" class="dv-btn dv-btn-primary" data-action="toggle-switch" data-ip="' + esc(ip) + '"' + dis + '>' + (busy ? '启用中…' : '重新启用') + '</button>' +
 					cancelBtn +
 				'</div>';
 			} else if (noFree) {
 				controls = '<div class="dv-action-controls">' +
-					'<span class="dv-pool-empty">' + ICON_ALERT + '10 段地址池已用完，没有空闲别名可分配。可先解除一台已绑定设备的映射，或等待空闲地址后再试。</span>' +
+					'<span class="dv-pool-empty">' + ICON_ALERT + '10 段地址池已用完，没有空闲别名可分配。</span>' +
 					cancelBtn +
 				'</div>';
 			} else {
@@ -858,9 +862,9 @@ return view.extend({
 				el = actionMount.querySelector('.dv-switch:not([disabled])') ||
 					actionMount.querySelector('button:not([disabled]), select:not([disabled])');
 			} else {
-				var selector = intent === 'unbind'
-					? '[data-action="unbind"]'
-					: (intent === 'bind' ? '[data-action="bind"]' : '[data-action="toggle-switch"]');
+				var selector = intent === 'bind'
+					? '[data-action="bind"]'
+					: (intent === 'change-alias' ? 'select[data-role="bound-alias-select"]' : '[data-action="toggle-switch"]');
 				el = actionMount.querySelector(selector + ':not([disabled])') ||
 					actionMount.querySelector('button:not([disabled]), select:not([disabled])');
 			}
@@ -1071,10 +1075,12 @@ return view.extend({
 				syncBusy();
 
 				var okMsg = str(res.message);
-				if (!okMsg) {
-					okMsg = enabled
-						? ('已绑定：' + str(res.alias || alias || '') + ' → ' + ip)
-						: ('已解除 ' + ip + ' 的映射');
+				if (intent === 'change-alias' && enabled) {
+					okMsg = '已更换别名：' + str(res.alias || alias || '') + ' → ' + ip;
+				} else if (!enabled) {
+					okMsg = '已停用：' + str(res.alias || '') + ' → ' + ip;
+				} else if (!okMsg) {
+					okMsg = '已绑定：' + str(res.alias || alias || '') + ' → ' + ip;
 				}
 				showToast(okMsg, false);
 				focusAfterAction(state.focusIntent, true);
@@ -1219,13 +1225,6 @@ return view.extend({
 				return;
 			}
 
-			if (action === 'unbind') {
-				if (deviceState(d) !== 'bound')
-					return;
-				doToggle(d.ip, false, null, 'unbind');
-				return;
-			}
-
 			if (action === 'toggle-switch') {
 				var st = deviceState(d);
 				if (st === 'bound')
@@ -1277,7 +1276,18 @@ return view.extend({
 		});
 
 		root.addEventListener('change', function(ev) {
-			if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-role') === 'alias-select') {
+			var role = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-role') : '';
+			if (role === 'bound-alias-select') {
+				var aliasIp = ev.target.getAttribute('data-ip');
+				var aliasDevice = findDevice(aliasIp);
+				var aliasValue = ev.target.value || '';
+				if (aliasDevice && deviceState(aliasDevice) === 'bound' &&
+					aliasValue && aliasValue !== aliasDevice.alias) {
+					doToggle(aliasDevice.ip, true, aliasValue, 'change-alias');
+				}
+				return;
+			}
+			if (role === 'alias-select') {
 				state.chosenAlias = ev.target.value || '';
 				if (state.actionError) {
 					state.actionError = null;

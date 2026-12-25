@@ -29,8 +29,8 @@ umask 077
 
 UPLINK="${DEVPORTAL_UPLINK:-eth0}"
 LAN="${DEVPORTAL_LAN:-br-lan}"
-POOL_START="${DEVPORTAL_POOL_START:-10.10.10.128}"
-POOL_END="${DEVPORTAL_POOL_END:-10.10.10.251}"
+POOL_START="${DEVPORTAL_POOL_START:-10.10.10.2}"
+POOL_END="${DEVPORTAL_POOL_END:-10.10.10.239}"
 LOCKFILE="${DEVPORTAL_LOCK:-/var/lock/devportal.lock}"
 
 usage() {
@@ -263,8 +263,8 @@ case "$POOL_START" in 10.10.10.*) ;; *) die "pool start must be in 10.10.10.0/24
 case "$POOL_END" in 10.10.10.*) ;; *) die "pool end must be in 10.10.10.0/24" ;; esac
 START_LAST="${POOL_START##*.}"
 END_LAST="${POOL_END##*.}"
-[ "$START_LAST" -ge 128 ] && [ "$END_LAST" -le 251 ] && [ "$START_LAST" -le "$END_LAST" ] \
-	|| die "pool must stay within 10.10.10.128-251 (fixed .252-.254 are not allocatable)"
+[ "$START_LAST" -ge 2 ] && [ "$END_LAST" -le 239 ] && [ "$START_LAST" -le "$END_LAST" ] \
+	|| die "pool must stay within 10.10.10.2-239 (fixed .252-.254 are not allocatable)"
 START_NUM=$(ip_to_int "$POOL_START")
 END_NUM=$(ip_to_int "$POOL_END")
 

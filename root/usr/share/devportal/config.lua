@@ -7,8 +7,8 @@
 --
 --   config devportal 'main'
 --       option enabled '1'
---       option pool_start '10.10.10.128'
---       option pool_end '10.10.10.251'
+--       option pool_start '10.10.10.2'
+--       option pool_end '10.10.10.239'
 --       option lan_iface 'br-lan'
 --       option uplink_iface 'eth0'
 --
@@ -33,15 +33,16 @@ local M = {}
 
 M.DEFAULT_CONFIG_PATH = "/etc/config/devportal"
 
-M.DEFAULT_POOL_START = "10.10.10.128"
-M.DEFAULT_POOL_END = "10.10.10.251"
-M.RESERVED_POOL_START = "10.10.10.128"
-M.RESERVED_POOL_END = "10.10.10.251"
+M.DEFAULT_POOL_START = "10.10.10.2"
+M.DEFAULT_POOL_END = "10.10.10.239"
+M.RESERVED_POOL_START = "10.10.10.2"
+M.RESERVED_POOL_END = "10.10.10.239"
 M.SNAT_SOURCE_NET = "10.10.10.0/24"
 
 -- Known labels for the current home topology. They can be overridden or
 -- extended with `config system` sections in /etc/config/devportal.
 M.DEFAULT_LABELS = {
+	["10.10.10.251"] = "go2rtc",
 	["10.10.10.252"] = "iStoreOS 管理口",
 	["10.10.10.253"] = "HomeAssistant",
 	["10.10.10.254"] = "PVE",
@@ -165,7 +166,7 @@ function M.validate(cfg)
 	local rs = util.ip_to_int(M.RESERVED_POOL_START)
 	local re = util.ip_to_int(M.RESERVED_POOL_END)
 	if s < rs or e > re then
-		return nil, "配置错误：别名池必须位于保留池 10.10.10.128–251 内（当前 "
+		return nil, "配置错误：别名池必须位于保留池 10.10.10.2–239 内（当前 "
 			.. tostring(cfg.pool_start) .. "–" .. tostring(cfg.pool_end)
 			.. "）；10.10.10.0/.255 与固定地址 .252–.254 不可分配"
 	end

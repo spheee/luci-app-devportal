@@ -11,8 +11,8 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-devportal
-PKG_VERSION:=0.1.0
-PKG_RELEASE:=2
+PKG_VERSION:=0.2.0
+PKG_RELEASE:=1
 PKG_MAINTAINER:=spheee
 
 include $(INCLUDE_DIR)/package.mk
@@ -28,7 +28,7 @@ endef
 
 define Package/luci-app-devportal/description
   LuCI page "Services -> LAN Device Exposure" for iStoreOS/OpenWrt.  Binds
-  selected 192.168.1.x LAN devices to 10.10.10.128-251 aliases using an
+  selected 192.168.1.x LAN devices to 10.10.10.2-239 aliases using an
   isolated nftables table (inet devportal), /32 addresses and return SNAT.
   Pure Lua, shell, JavaScript and CSS; no binary build is required.
 endef

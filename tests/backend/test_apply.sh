@@ -79,7 +79,7 @@ reset_state() {
 
 run_apply() {
 	sh "$APPLY" --uplink eth0 --lan br-lan \
-		--pool-start 10.10.10.128 --pool-end 10.10.10.251 --lock "$LOCK" \
+		--pool-start 10.10.10.2 --pool-end 10.10.10.125 --lock "$LOCK" \
 		apply "$@"
 }
 
@@ -94,14 +94,14 @@ lua "$HERE/helpers/render_fixture.lua" "$LIBDIR" "$N2" two >/dev/null || { echo 
 
 echo "== apply.sh: fresh enable: check -> rules -> /32 =="
 reset_state
-out=$(run_apply "$N1" 10.10.10.128 2>&1)
+out=$(run_apply "$N1" 10.10.10.2 2>&1)
 rc=$?
 assert_eq "$rc" "0" "fresh enable rc ($out)"
 if cmp -s "$N1" "$MOCK/nft_table"; then pass; else fail "nft table content equals rendered rules"; fi
-if addr_has "eth0 10.10.10.128/32 eth0:devportal"; then pass; else fail "alias /32 added with eth0:devportal label"; fi
+if addr_has "eth0 10.10.10.2/32 eth0:devportal"; then pass; else fail "alias /32 added with eth0:devportal label"; fi
 assert_before "nft -c -f " "nft -f " "nft check before nft apply"
-assert_before "nft -f " "ip addr add 10.10.10.128/32" "rules applied before /32 added"
-assert_in_order "ip addr add 10.10.10.128/32 dev eth0 label eth0:devportal" "label argument passed to ip addr add"
+assert_before "nft -f " "ip addr add 10.10.10.2/32" "rules applied before /32 added"
+assert_in_order "ip addr add 10.10.10.2/32 dev eth0 label eth0:devportal" "label argument passed to ip addr add"
 assert_not_contains "$(cat "$MOCK/order.log")" "fw4" "fw4 never referenced"
 
 echo "== apply.sh: disable last mapping: /32 removed before table delete =="
@@ -110,71 +110,71 @@ out=$(run_apply - 2>&1)
 rc=$?
 assert_eq "$rc" "0" "disable-to-zero rc ($out)"
 if [ ! -f "$MOCK/nft_table" ]; then pass; else fail "table deleted when no enabled aliases"; fi
-if addr_has "eth0 10.10.10.128/32"; then fail "/32 removed on disable"; else pass; fi
-assert_before "ip addr del 10.10.10.128/32" "nft delete table inet devportal" "/32 deleted before table"
+if addr_has "eth0 10.10.10.2/32"; then fail "/32 removed on disable"; else pass; fi
+assert_before "ip addr del 10.10.10.2/32" "nft delete table inet devportal" "/32 deleted before table"
 assert_not_in_order "nft -f " "no nft -f when disabling to zero"
 
 echo "== apply.sh: disable one of two: /32 removed before rules replaced =="
 reset_state
-printf 'eth0 10.10.10.128/32 eth0:devportal\neth0 10.10.10.130/32 eth0:devportal\n' >> "$MOCK/addresses"
+printf 'eth0 10.10.10.2/32 eth0:devportal\neth0 10.10.10.4/32 eth0:devportal\n' >> "$MOCK/addresses"
 cp "$N2" "$MOCK/nft_table"
-out=$(run_apply "$N2" 10.10.10.130 2>&1)
+out=$(run_apply "$N2" 10.10.10.4 2>&1)
 rc=$?
 assert_eq "$rc" "0" "partial disable rc ($out)"
-if addr_has "eth0 10.10.10.128/32"; then fail ".128 removed"; else pass; fi
-if addr_has "eth0 10.10.10.130/32 eth0:devportal"; then pass; else fail ".130 kept"; fi
+if addr_has "eth0 10.10.10.2/32"; then fail ".128 removed"; else pass; fi
+if addr_has "eth0 10.10.10.4/32 eth0:devportal"; then pass; else fail ".130 kept"; fi
 if cmp -s "$N2" "$MOCK/nft_table"; then pass; else fail "table replaced with N2"; fi
-assert_before "nft -c -f " "ip addr del 10.10.10.128/32" "check runs before removals"
-assert_before "ip addr del 10.10.10.128/32" "nft -f " "disabled /32 removed before rules replaced"
+assert_before "nft -c -f " "ip addr del 10.10.10.2/32" "check runs before removals"
+assert_before "ip addr del 10.10.10.2/32" "nft -f " "disabled /32 removed before rules replaced"
 assert_not_in_order "ip addr add" "no /32 added for already-present alias"
 
 echo "== apply.sh: fresh enable of two aliases =="
 reset_state
-out=$(run_apply "$N2" 10.10.10.130 10.10.10.128 2>&1)
+out=$(run_apply "$N2" 10.10.10.4 10.10.10.2 2>&1)
 rc=$?
 assert_eq "$rc" "0" "two-alias enable rc ($out)"
 if cmp -s "$N2" "$MOCK/nft_table"; then pass; else fail "N2 table applied"; fi
-if addr_has "eth0 10.10.10.128/32 eth0:devportal" && addr_has "eth0 10.10.10.130/32 eth0:devportal"; then pass; else fail "both /32 added"; fi
-assert_before "nft -f " "ip addr add 10.10.10.128/32" "N2 rules before .128 add"
-assert_before "nft -f " "ip addr add 10.10.10.130/32" "N2 rules before .130 add"
+if addr_has "eth0 10.10.10.2/32 eth0:devportal" && addr_has "eth0 10.10.10.4/32 eth0:devportal"; then pass; else fail "both /32 added"; fi
+assert_before "nft -f " "ip addr add 10.10.10.2/32" "N2 rules before .128 add"
+assert_before "nft -f " "ip addr add 10.10.10.4/32" "N2 rules before .130 add"
 
 echo "== apply.sh: stale pool /32 cleaned, existing desired /32 kept =="
 reset_state
-printf 'eth0 10.10.10.128/32 eth0:devportal\neth0 10.10.10.150/32 eth0:devportal\n' >> "$MOCK/addresses"
+printf 'eth0 10.10.10.2/32 eth0:devportal\neth0 10.10.10.24/32 eth0:devportal\n' >> "$MOCK/addresses"
 cp "$N1" "$MOCK/nft_table"
-out=$(run_apply "$N1" 10.10.10.128 2>&1)
+out=$(run_apply "$N1" 10.10.10.2 2>&1)
 rc=$?
 assert_eq "$rc" "0" "stale cleanup rc ($out)"
-if addr_has "eth0 10.10.10.150/32"; then fail "stale .150 removed"; else pass; fi
-if addr_has "eth0 10.10.10.128/32 eth0:devportal"; then pass; else fail "desired .128 kept"; fi
-assert_before "ip addr del 10.10.10.150/32" "nft -f " "stale /32 removed before table apply"
+if addr_has "eth0 10.10.10.24/32"; then fail "stale .150 removed"; else pass; fi
+if addr_has "eth0 10.10.10.2/32 eth0:devportal"; then pass; else fail "desired .128 kept"; fi
+assert_before "ip addr del 10.10.10.24/32" "nft -f " "stale /32 removed before table apply"
 assert_not_in_order "ip addr add" "existing desired alias not re-added"
 
 echo "== apply.sh: stop removes all pool /32 on uplink and deletes table =="
 reset_state
-printf 'eth0 10.10.10.128/32 eth0:devportal\neth0 10.10.10.150/32 eth0:devportal\neth0 10.10.10.127/32 eth0:devportal\nbr-lan 10.10.10.160/32 eth0:devportal\n' >> "$MOCK/addresses"
+printf 'eth0 10.10.10.2/32 eth0:devportal\neth0 10.10.10.24/32 eth0:devportal\neth0 10.10.10.1/32 eth0:devportal\nbr-lan 10.10.10.34/32 eth0:devportal\n' >> "$MOCK/addresses"
 cp "$N2" "$MOCK/nft_table"
-out=$(sh "$APPLY" --uplink eth0 --lan br-lan --pool-start 10.10.10.128 --pool-end 10.10.10.251 --lock "$LOCK" stop 2>&1)
+out=$(sh "$APPLY" --uplink eth0 --lan br-lan --pool-start 10.10.10.2 --pool-end 10.10.10.125 --lock "$LOCK" stop 2>&1)
 rc=$?
 assert_eq "$rc" "0" "stop rc ($out)"
-if addr_has "eth0 10.10.10.128/32" || addr_has "eth0 10.10.10.150/32"; then fail "pool /32 removed on stop"; else pass; fi
-if addr_has "eth0 10.10.10.127/32"; then pass; else fail "non-pool .127 untouched"; fi
+if addr_has "eth0 10.10.10.2/32" || addr_has "eth0 10.10.10.24/32"; then fail "pool /32 removed on stop"; else pass; fi
+if addr_has "eth0 10.10.10.1/32"; then pass; else fail "non-pool .127 untouched"; fi
 if addr_has "eth0 10.10.10.252/24"; then pass; else fail "eth0 management /24 untouched"; fi
-if addr_has "br-lan 10.10.10.160/32 eth0:devportal"; then pass; else fail "aliases on other interfaces untouched"; fi
+if addr_has "br-lan 10.10.10.34/32 eth0:devportal"; then pass; else fail "aliases on other interfaces untouched"; fi
 if [ ! -f "$MOCK/nft_table" ]; then pass; else fail "table deleted on stop"; fi
-assert_before "ip addr del 10.10.10.128/32" "nft delete table inet devportal" "stop deletes /32 before table"
+assert_before "ip addr del 10.10.10.2/32" "nft delete table inet devportal" "stop deletes /32 before table"
 assert_not_in_order "nft -f " "stop never applies new rules"
 
 echo "== apply.sh: nft -c failure changes nothing =="
 reset_state
-printf 'eth0 10.10.10.128/32 eth0:devportal\n' >> "$MOCK/addresses"
+printf 'eth0 10.10.10.2/32 eth0:devportal\n' >> "$MOCK/addresses"
 cp "$N1" "$MOCK/nft_table"
 touch "$MOCK/nft_check_fail"
-out=$(run_apply "$N2" 10.10.10.130 2>&1)
+out=$(run_apply "$N2" 10.10.10.4 2>&1)
 rc=$?
 assert_ne "$rc" "0" "check failure nonzero rc"
 assert_contains "$out" "syntax check failed" "check failure message"
-if addr_has "eth0 10.10.10.128/32 eth0:devportal"; then pass; else fail "check failure leaves old /32"; fi
+if addr_has "eth0 10.10.10.2/32 eth0:devportal"; then pass; else fail "check failure leaves old /32"; fi
 if cmp -s "$N1" "$MOCK/nft_table"; then pass; else fail "check failure leaves old table"; fi
 assert_in_order "nft -c -f " "nft check attempted"
 assert_not_in_order "nft -f " "no nft apply after check failure"
@@ -183,21 +183,21 @@ assert_not_in_order "ip addr add" "no /32 add after check failure"
 
 echo "== apply.sh: nft -f failure after removal (rollback is core.lua's job) =="
 reset_state
-printf 'eth0 10.10.10.128/32 eth0:devportal\neth0 10.10.10.130/32 eth0:devportal\n' >> "$MOCK/addresses"
+printf 'eth0 10.10.10.2/32 eth0:devportal\neth0 10.10.10.4/32 eth0:devportal\n' >> "$MOCK/addresses"
 cp "$N2" "$MOCK/nft_table"
 touch "$MOCK/nft_apply_fail"
-out=$(run_apply "$N2" 10.10.10.130 2>&1)
+out=$(run_apply "$N2" 10.10.10.4 2>&1)
 rc=$?
 assert_ne "$rc" "0" "apply failure nonzero rc"
 assert_contains "$out" "nft apply failed" "apply failure message"
-if addr_has "eth0 10.10.10.128/32"; then fail "disabled /32 removed before failed nft apply"; else pass; fi
-if addr_has "eth0 10.10.10.130/32 eth0:devportal"; then pass; else fail "kept .130 untouched"; fi
+if addr_has "eth0 10.10.10.2/32"; then fail "disabled /32 removed before failed nft apply"; else pass; fi
+if addr_has "eth0 10.10.10.4/32 eth0:devportal"; then pass; else fail "kept .130 untouched"; fi
 if cmp -s "$N2" "$MOCK/nft_table"; then pass; else fail "old table unchanged by failed apply"; fi
-assert_before "ip addr del 10.10.10.128/32" "nft -f " "removal precedes the failed apply (rollback trigger)"
+assert_before "ip addr del 10.10.10.2/32" "nft -f " "removal precedes the failed apply (rollback trigger)"
 
 echo "== apply.sh: input validation / command-injection safety =="
 reset_state
-bad="10.10.10.128;touch $WORK/pwned"
+bad="10.10.10.2;touch $WORK/pwned"
 out=$(run_apply "$N1" "$bad" 2>&1)
 rc=$?
 assert_ne "$rc" "0" "injection alias rejected"
@@ -208,32 +208,32 @@ out=$(run_apply "$N1" 10.10.10.252 2>&1)
 rc=$?
 assert_ne "$rc" "0" "fixed .252 alias rejected"
 
-out=$(run_apply "$N1" 10.10.10.127 2>&1)
+out=$(run_apply "$N1" 10.10.10.1 2>&1)
 rc=$?
 assert_ne "$rc" "0" "below-pool .127 alias rejected"
 
-out=$(run_apply "$N1" 10.10.10.128 10.10.10.128 2>&1)
+out=$(run_apply "$N1" 10.10.10.2 10.10.10.2 2>&1)
 rc=$?
 assert_ne "$rc" "0" "duplicate aliases rejected"
 assert_contains "$out" "duplicate alias" "duplicate alias message"
 
-out=$(run_apply "$WORK/missing.nft" 10.10.10.128 2>&1)
+out=$(run_apply "$WORK/missing.nft" 10.10.10.2 2>&1)
 rc=$?
 assert_ne "$rc" "0" "missing nft file rejected"
 
 printf 'table inet fw4 {\n}\n' > "$WORK/wrong-table.nft"
-out=$(run_apply "$WORK/wrong-table.nft" 10.10.10.128 2>&1)
+out=$(run_apply "$WORK/wrong-table.nft" 10.10.10.2 2>&1)
 rc=$?
 assert_ne "$rc" "0" "nft file without devportal table rejected"
 assert_contains "$out" "does not declare table inet devportal" "wrong-table message"
 if [ -f "$MOCK/order.log" ]; then fail "no nft/ip invoked for wrong-table file"; else pass; fi
 
-out=$(sh "$APPLY" --uplink eth0 --lan br-lan --pool-start 10.10.10.127 --pool-end 10.10.10.251 --lock "$LOCK" apply "$N1" 10.10.10.128 2>&1)
+out=$(sh "$APPLY" --uplink eth0 --lan br-lan --pool-start 10.10.10.1 --pool-end 10.10.10.125 --lock "$LOCK" apply "$N1" 10.10.10.2 2>&1)
 rc=$?
 assert_ne "$rc" "0" "out-of-bounds pool rejected at apply.sh layer"
 
 if [ -f "$MOCK/nft_table" ]; then fail "no table after validation failures"; else pass; fi
-if addr_has "10.10.10.128/32"; then fail "no alias after validation failures"; else pass; fi
+if addr_has "10.10.10.2/32"; then fail "no alias after validation failures"; else pass; fi
 
 echo "== apply.sh: check command =="
 reset_state
@@ -260,7 +260,7 @@ if command -v flock >/dev/null 2>&1; then
 	done
 	if [ -f "$ready" ]; then pass; else fail "external flock holder became ready"; fi
 	t0=$(date +%s)
-	out=$(run_apply "$N1" 10.10.10.128 2>&1)
+	out=$(run_apply "$N1" 10.10.10.2 2>&1)
 	rc=$?
 	t1=$(date +%s)
 	wait "$holder" 2>/dev/null

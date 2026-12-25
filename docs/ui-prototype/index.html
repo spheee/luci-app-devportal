@@ -394,7 +394,7 @@
         '192.168.1.173': '10.10.10.129',
         '192.168.1.78': '10.10.10.130'
       };
-      const ALIAS_POOL = Array.from({ length: 124 }, (_, i) => '10.10.10.' + (128 + i));
+      const ALIAS_POOL = Array.from({ length: 238 }, (_, i) => '10.10.10.' + (2 + i));
       let bindings = { ...SEED_BINDINGS };
       let query = '';
       let selectedA = null;
@@ -572,7 +572,7 @@
           : `<div class="b-bindbox">
               <p class="eyebrow">未绑定</p>
               <h3>给它一个 10 段地址</h3>
-              <p>地址来自 10.10.10.128–251，绑定后可以在 Tailscale 里直接访问。</p>
+              <p>地址来自 10.10.10.2–239，绑定后可以在 Tailscale 里直接访问。</p>
               <div class="b-address-edit"><span>10.10.10.</span><input id="b-suffix" type="text" inputmode="numeric" maxlength="3" value="${esc(currentSuffix)}" aria-label="10 段地址最后一段"></div>
               <div class="b-quick" aria-label="可用地址">${quick}</div>
               <div class="b-actions"><button class="btn primary" type="button" data-bind-b>确认绑定</button><span class="b-action-note">${free.length} 个地址空闲</span></div>
@@ -659,7 +659,7 @@
         const picks = free.slice(0, 3);
         const options = picks.map((a, i) => `<button type="button" class="c-address ${cChoice === a ? 'is-picked' : ''}" data-c-alias="${esc(a)}"><span class="addr">${esc(a)}</span><span class="hint">${i === 0 ? '第一个可用地址' : '可用地址'}</span>${i === 0 ? '<span class="recommend">建议</span>' : ''}</button>`).join('');
         return `<div class="c-card">
-          <div class="c-card-top"><div><p class="eyebrow">第二步</p><h2>给它选一个 10 段地址</h2></div><span>地址池 10.10.10.128–251</span></div>
+          <div class="c-card-top"><div><p class="eyebrow">第二步</p><h2>给它选一个 10 段地址</h2></div><span>地址池 10.10.10.2–239</span></div>
           ${selectedDevice}
           <p class="c-pick-label">选一个空闲地址，Tailscale 里之后访问它就行。</p>
           <div class="c-addresses">${options || '<div class="empty-state">地址池已用完</div>'}</div>

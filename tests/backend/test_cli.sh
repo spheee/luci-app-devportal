@@ -48,8 +48,8 @@ out=$(run_cli snapshot 2>&1)
 rc=$?
 assert_eq "$rc" "0" "snapshot rc ($out)"
 assert_contains "$out" '"ok":true' "snapshot ok"
-assert_contains "$out" '"total":124' "snapshot pool total"
-assert_contains "$out" '"next_free":"10.10.10.128"' "snapshot next_free"
+assert_contains "$out" '"total":238' "snapshot pool total"
+assert_contains "$out" '"next_free":"10.10.10.2"' "snapshot next_free"
 assert_contains "$out" '"name":"iStoreOS 管理口"' "snapshot system label"
 if [ -f "${DEVPORTAL_STATE:?}" ]; then fail "snapshot created state file"; else pass; fi
 
@@ -57,7 +57,7 @@ echo "== toggle on -> state + nft + /32 =="
 out=$(run_cli toggle 192.168.1.161 1 2>&1)
 rc=$?
 assert_eq "$rc" "0" "toggle on rc ($out)"
-assert_contains "$out" '"alias":"10.10.10.128"' "toggle on alias"
+assert_contains "$out" '"alias":"10.10.10.2"' "toggle on alias"
 assert_contains "$out" '"bound":true' "toggle on bound"
 assert_contains "$out" '已绑定' "toggle on message"
 assert_contains "$out" '"snapshot":{' "toggle JSON has non-null snapshot object"
@@ -68,29 +68,29 @@ if printf '%s' "$out" | lua -e '
 	local d = j.parse(io.read("*a"))
 	if type(d) ~= "table" then os.exit(1) end
 	if type(d.devices) ~= "table" or #d.devices == 0 then os.exit(1) end
-	if type(d.pool) ~= "table" or d.pool.start ~= "10.10.10.128" then os.exit(1) end
+	if type(d.pool) ~= "table" or d.pool.start ~= "10.10.10.2" then os.exit(1) end
 	if type(d.snapshot) ~= "table" then os.exit(1) end
 	if type(d.snapshot.devices) ~= "table" or #d.snapshot.devices == 0 then os.exit(1) end
-	if type(d.snapshot.pool) ~= "table" or d.snapshot.pool.start ~= "10.10.10.128" then os.exit(1) end
+	if type(d.snapshot.pool) ~= "table" or d.snapshot.pool.start ~= "10.10.10.2" then os.exit(1) end
 	os.exit(0)
 '; then pass; else fail "toggle JSON has no nulled duplicate references in snapshot"; fi
 if [ -f "${DEVPORTAL_STATE:?}" ]; then pass; else fail "toggle on created state file"; fi
-if grep -F 'eth0 10.10.10.128/32 eth0:devportal' "$MOCK/addresses" >/dev/null 2>&1; then pass; else fail "toggle on added /32"; fi
+if grep -F 'eth0 10.10.10.2/32 eth0:devportal' "$MOCK/addresses" >/dev/null 2>&1; then pass; else fail "toggle on added /32"; fi
 if grep -F 'dnat ip to 192.168.1.161' "$MOCK/nft_table" >/dev/null 2>&1; then pass; else fail "toggle on applied nft"; fi
 
 echo "== toggle off retains alias, removes /32 and table =="
 out=$(run_cli toggle 192.168.1.161 0 2>&1)
 rc=$?
 assert_eq "$rc" "0" "toggle off rc ($out)"
-assert_contains "$out" '"alias":"10.10.10.128"' "toggle off retains alias"
+assert_contains "$out" '"alias":"10.10.10.2"' "toggle off retains alias"
 assert_contains "$out" '"bound":false' "toggle off bound false"
 assert_contains "$out" '已解除绑定' "toggle off message"
 if [ -f "$MOCK/nft_table" ]; then fail "toggle off removed nft table"; else pass; fi
-if grep -F '10.10.10.128/32' "$MOCK/addresses" >/dev/null 2>&1; then fail "toggle off removed /32"; else pass; fi
+if grep -F '10.10.10.2/32' "$MOCK/addresses" >/dev/null 2>&1; then fail "toggle off removed /32"; else pass; fi
 
 echo "== invalid target rejected, state unchanged =="
 pre=$(cat "${DEVPORTAL_STATE:?}")
-if out=$(run_cli toggle 10.10.10.128 1 2>&1); then fail "invalid target should fail"; else pass; fi
+if out=$(run_cli toggle 10.10.10.2 1 2>&1); then fail "invalid target should fail"; else pass; fi
 assert_contains "$out" '192.168.1.1–254' "invalid target message"
 post=$(cat "${DEVPORTAL_STATE:?}")
 assert_eq "$post" "$pre" "invalid target leaves state unchanged"
@@ -102,13 +102,13 @@ out=$(run_cli stop 2>&1)
 rc=$?
 assert_eq "$rc" "0" "stop rc ($out)"
 if [ -f "$MOCK/nft_table" ]; then fail "stop removed table"; else pass; fi
-if grep -F '10.10.10.128/32' "$MOCK/addresses" >/dev/null 2>&1; then fail "stop removed /32"; else pass; fi
+if grep -F '10.10.10.2/32' "$MOCK/addresses" >/dev/null 2>&1; then fail "stop removed /32"; else pass; fi
 assert_contains "$(cat "${DEVPORTAL_STATE:?}")" '"enabled":true' "stop keeps state enabled"
 out=$(run_cli apply-current 2>&1)
 rc=$?
 assert_eq "$rc" "0" "apply-current rc ($out)"
 if grep -F 'dnat ip to 192.168.1.161' "$MOCK/nft_table" >/dev/null 2>&1; then pass; else fail "apply-current rebuilt rules"; fi
-if grep -F 'eth0 10.10.10.128/32 eth0:devportal' "$MOCK/addresses" >/dev/null 2>&1; then pass; else fail "apply-current rebuilt /32"; fi
+if grep -F 'eth0 10.10.10.2/32 eth0:devportal' "$MOCK/addresses" >/dev/null 2>&1; then pass; else fail "apply-current rebuilt /32"; fi
 out=$(run_cli stop 2>&1)
 assert_eq "$?" "0" "second stop idempotent ($out)"
 
