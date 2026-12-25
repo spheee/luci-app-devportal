@@ -1,0 +1,6 @@
+.DS_Store
+*.ipk
+*.ipk.*
+build/
+dist/
+output/

@@ -1,0 +1,797 @@
+<!doctype html>
+<!-- 界面原型问题：iStoreOS 插件里“家里设备列表 → 选中 → 绑定 10 段”应该长什么样？
+     ?variant=A 清单+操作条 / B 左右分栏地址簿 / C 两步向导。所有操作仅在内存，不写配置。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>内网设备暴露 · 界面原型</title>
+  <style>
+    :root {
+      --bg: #f0f4f8;
+      --panel: #ffffff;
+      --panel-2: #f7f9fc;
+      --ink: #14212e;
+      --muted: #68788b;
+      --faint: #96a2b2;
+      --line: #dfe6ee;
+      --line-2: #cbd6e2;
+      --accent: #1769e0;
+      --accent-2: #eaf2ff;
+      --accent-line: #b8d4ff;
+      --green: #137a54;
+      --green-2: #e6f5ed;
+      --amber: #9a6506;
+      --amber-2: #fff4d9;
+      --shadow: 0 20px 55px rgba(25, 47, 75, .10), 0 2px 7px rgba(25, 47, 75, .04);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --display: "Iowan Old Style", "Palatino Linotype", "Songti SC", "Noto Serif CJK SC", Georgia, serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { min-height: 100%; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      background:
+        radial-gradient(1000px 460px at 92% -8%, #dfeeff 0, transparent 60%),
+        radial-gradient(800px 420px at -8% 14%, #ecf3f4 0, transparent 56%),
+        var(--bg);
+    }
+    button, input, select { font: inherit; }
+    button { color: inherit; }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .eyebrow {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 10px;
+      line-height: 1.4;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    .page { width: min(1180px, 100%); margin: 0 auto; padding: 36px 26px 150px; }
+    .muted { color: var(--faint); }
+    .search-wrap { position: relative; }
+    .search-wrap svg {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+      width: 15px; height: 15px; color: var(--faint); pointer-events: none;
+    }
+    .search-input {
+      width: 100%; min-height: 38px; padding: 8px 13px 8px 35px;
+      border: 1px solid var(--line); border-radius: 10px;
+      background: var(--panel-2); color: var(--ink); outline: none;
+    }
+    .search-input::placeholder { color: var(--faint); }
+    .search-input:focus { border-color: var(--accent); background: #fff; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 36px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 10px;
+      background: var(--panel); cursor: pointer; font-size: 13px; transition: .15s;
+    }
+    .btn:hover { border-color: var(--line-2); background: var(--panel-2); }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary { color: #f7fbff; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+    .btn.primary:hover { filter: brightness(1.06); background: var(--accent); }
+    .btn.subtle { color: var(--muted); background: transparent; }
+    .btn.danger { color: #b03931; border-color: #edc9c5; background: #fff7f6; }
+    .btn:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid rgba(23, 105, 224, .28); outline-offset: 2px;
+    }
+    .alias-chip {
+      display: inline-flex; align-items: center; max-width: 100%;
+      padding: 3px 8px; border: 1px solid var(--accent-line); border-radius: 7px;
+      color: var(--accent); background: var(--accent-2); font-family: var(--mono); font-size: 12px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .status-dot { display: inline-flex; align-items: center; gap: 6px; color: var(--faint); font-size: 11px; white-space: nowrap; }
+    .status-dot i { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
+    .status-dot.is-on { color: var(--green); }
+    .status-dot.is-on i { background: var(--green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 14%, transparent); }
+    .avatar {
+      width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center;
+      border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line);
+      color: var(--muted); font-family: var(--display); font-size: 16px; line-height: 1;
+    }
+    .proto-flag {
+      position: fixed; top: 15px; right: 18px; z-index: 80;
+      padding: 4px 9px; border: 1px dashed #c9a65b; border-radius: 999px;
+      background: #fff9e9; color: #82600e; font-size: 10px; line-height: 1.4;
+      box-shadow: 0 2px 8px rgba(86, 66, 20, .08);
+    }
+    .proto-switcher {
+      position: fixed; left: 50%; bottom: 14px; z-index: 90;
+      display: flex; align-items: center; gap: 10px;
+      transform: translateX(-50%); padding: 5px 8px;
+      border: 1px solid rgba(255,255,255,.15); border-radius: 999px;
+      background: #101b27; color: #f2f8fd; box-shadow: 0 16px 40px rgba(8, 20, 34, .34);
+      font-size: 12px; line-height: 1.2; white-space: nowrap;
+    }
+    .proto-switcher button {
+      width: 30px; height: 30px; border: 0; border-radius: 50%;
+      color: #f2f8fd; background: rgba(255,255,255,.09); cursor: pointer;
+      font-size: 18px; line-height: 1;
+    }
+    .proto-switcher button:hover { background: rgba(255,255,255,.18); }
+    .proto-switcher .variant-label { min-width: 210px; text-align: center; }
+    .proto-switcher .variant-label b { font-family: var(--mono); color: #8ec9ff; margin-right: 5px; }
+    .proto-switcher .variant-label small { color: #8e9faf; margin-left: 5px; }
+    .toast {
+      position: fixed; left: 50%; bottom: 84px; z-index: 95;
+      max-width: min(92vw, 440px); padding: 10px 15px;
+      border-radius: 11px; background: #17372d; color: #f1fff9;
+      box-shadow: 0 14px 36px rgba(12, 35, 27, .27); font-size: 13px;
+      transform: translate(-50%, 14px); opacity: 0; pointer-events: none;
+      transition: opacity .18s, transform .18s;
+    }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; }
+    .toast.bad { background: #6b2924; }
+    .empty-state { padding: 46px 20px; text-align: center; color: var(--muted); }
+    .empty-state b { display: block; color: var(--ink); font-family: var(--display); font-weight: 500; font-size: 20px; margin-bottom: 4px; }
+
+    /* ---------- A: 清单 + 操作条 ---------- */
+    .a-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 22px; }
+    .a-head h1 { margin: 5px 0 8px; font-family: var(--display); font-weight: 600; font-size: clamp(36px, 4.3vw, 50px); letter-spacing: -.025em; line-height: 1.04; }
+    .a-desc { max-width: 650px; margin: 0; color: var(--muted); }
+    .a-prefix {
+      display: flex; align-items: center; gap: 10px; flex: 0 0 auto;
+      padding: 10px 13px; border: 1px solid var(--line); border-radius: 13px; background: rgba(255,255,255,.65);
+    }
+    .a-prefix .status-dot i { width: 7px; height: 7px; }
+    .a-prefix small { display: block; color: var(--faint); font-size: 10px; line-height: 1.3; }
+    .a-prefix b { display: block; font-size: 12px; color: var(--ink); }
+    .a-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 15px; }
+    .a-stat { display: flex; align-items: baseline; gap: 9px; padding: 12px 17px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.68); }
+    .a-stat b { font-family: var(--display); font-size: 29px; font-weight: 600; line-height: 1; }
+    .a-stat span { color: var(--muted); font-size: 12px; }
+    .a-panel { border: 1px solid var(--line); border-radius: 20px; background: var(--panel); box-shadow: var(--shadow); overflow: hidden; }
+    .a-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; padding: 15px 18px 12px; }
+    .a-toolbar .search-wrap { flex: 1 1 240px; }
+    .a-filters { display: flex; flex-wrap: wrap; gap: 4px; }
+    .a-filter { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; }
+    .a-filter b { min-width: 20px; padding: 0 5px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); font-family: var(--mono); font-size: 10px; font-weight: 500; text-align: center; }
+    .a-filter:hover { color: var(--ink); background: var(--panel-2); }
+    .a-filter[aria-pressed="true"] { color: var(--accent); background: var(--accent-2); border-color: var(--accent-line); }
+    .a-filter[aria-pressed="true"] b { border-color: transparent; background: rgba(255,255,255,.6); }
+    .a-result-count { margin-left: auto; color: var(--faint); font-size: 11px; white-space: nowrap; }
+    .a-list-head, .a-row { display: grid; grid-template-columns: 24px minmax(190px, 1.5fr) 120px minmax(125px, .9fr) 52px 12px; align-items: center; gap: 13px; padding: 0 18px; }
+    .a-list-head { min-height: 32px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--faint); font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+    .a-row { width: 100%; min-height: 62px; border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; cursor: pointer; transition: background .15s; }
+    .a-row:last-child { border-bottom: 0; }
+    .a-row:hover { background: var(--panel-2); }
+    .a-row.is-selected { background: var(--accent-2); box-shadow: inset 3px 0 0 var(--accent); }
+    .a-check { width: 17px; height: 17px; display: grid; place-items: center; border: 1.5px solid var(--line-2); border-radius: 5px; color: transparent; font-size: 11px; }
+    .a-row.is-selected .a-check { border-color: var(--accent); background: var(--accent); color: #fff; }
+    .a-device { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .a-row.is-selected .avatar { border-color: var(--accent-line); background: #fff; color: var(--accent); }
+    .a-device-text { min-width: 0; }
+    .a-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 13px; }
+    .a-mac { display: block; margin-top: 1px; color: var(--faint); font-size: 10px; letter-spacing: .01em; }
+    .a-ip { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .a-chev { color: var(--faint); font-size: 20px; }
+    .a-unbind { border: 0; background: none; color: var(--faint); font-size: 11px; cursor: pointer; padding: 2px; }
+    .a-unbind:hover { color: #b03931; }
+    .a-actionbar {
+      position: fixed; left: 50%; bottom: 72px; z-index: 70;
+      width: min(840px, calc(100vw - 28px));
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      transform: translateX(-50%); padding: 10px 12px 10px 17px;
+      border: 1px solid var(--accent-line); border-radius: 17px;
+      background: #fff; box-shadow: 0 18px 55px rgba(21, 55, 101, .19);
+    }
+    .a-action-copy { min-width: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+    .a-action-copy b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .a-action-copy .mono { color: var(--muted); font-size: 12px; }
+    .a-action-controls { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
+    .a-action-controls label { color: var(--faint); font-size: 11px; }
+    .a-select { min-height: 34px; padding: 4px 8px; border: 1px solid var(--accent-line); border-radius: 9px; background: var(--accent-2); color: var(--accent); font-family: var(--mono); font-size: 12px; font-weight: 600; }
+    .a-bound { display: inline-flex; align-items: center; gap: 8px; }
+    .a-bound .alias-chip { font-size: 14px; padding: 5px 10px; }
+    .a-x { width: 28px; height: 28px; border: none; border-radius: 50%; background: transparent; color: var(--faint); font-size: 20px; cursor: pointer; }
+    .a-x:hover { background: var(--panel-2); color: var(--ink); }
+
+    /* ---------- B: 左右分栏地址簿 ---------- */
+    .b-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+    .b-head h1 { margin: 5px 0 5px; font-family: var(--display); font-size: clamp(34px, 4vw, 46px); font-weight: 600; letter-spacing: -.025em; line-height: 1.05; }
+    .b-head p { margin: 0; color: var(--muted); }
+    .b-route { text-align: right; color: var(--faint); font-size: 11px; }
+    .b-route b { display: block; margin-top: 2px; color: var(--ink); font-family: var(--mono); font-size: 12px; font-weight: 500; }
+    .b-layout { display: grid; grid-template-columns: 336px minmax(0, 1fr); gap: 15px; align-items: start; }
+    .b-side { padding: 19px 12px 10px; border-radius: 24px; background: #112331; color: #e7f1f9; box-shadow: 0 20px 50px rgba(20, 43, 64, .2); }
+    .b-side-top { padding: 0 7px; }
+    .b-side .eyebrow { color: #8bc5f5; }
+    .b-side h2 { margin: 4px 0 13px; font-family: var(--display); font-size: 29px; font-weight: 500; letter-spacing: -.02em; }
+    .b-side .search-input { border-color: #294354; background: #193142; color: #f0f8fe; }
+    .b-side .search-input::placeholder { color: #8ba1b1; }
+    .b-side .search-wrap svg { color: #88a0b3; }
+    .b-list { max-height: 625px; margin-top: 13px; overflow: auto; scrollbar-width: thin; scrollbar-color: #355367 transparent; }
+    .b-group { margin: 0 8px 5px; padding-top: 11px; color: #7e96a8; font-size: 10px; font-family: var(--mono); letter-spacing: .08em; }
+    .b-row { width: 100%; display: grid; grid-template-columns: 8px minmax(0, 1fr) 14px; align-items: center; gap: 10px; padding: 9px 9px; border: 0; border-radius: 11px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+    .b-row:hover { background: rgba(255,255,255,.06); }
+    .b-row.is-selected { background: rgba(83, 157, 244, .2); box-shadow: inset 3px 0 #79bcff; }
+    .b-dot { width: 6px; height: 6px; border-radius: 50%; background: #637c8e; }
+    .b-dot.is-on { background: #61d6a4; box-shadow: 0 0 0 3px rgba(97,214,164,.12); }
+    .b-row-text { min-width: 0; }
+    .b-row-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; }
+    .b-row-ip { display: block; margin-top: 1px; color: #8eb4d0; font-family: var(--mono); font-size: 10px; }
+    .b-row-chev { color: #6e8fa6; font-size: 17px; }
+    .b-group-empty { padding: 9px; color: #7e96a8; font-size: 12px; }
+    .b-side-foot { margin: 12px 7px 0; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.1); color: #81a0b5; font-size: 11px; line-height: 1.65; }
+    .b-side-foot b { color: #d5e9f7; font-weight: 500; }
+    .b-detail { min-height: 490px; padding: 30px; border: 1px solid var(--line); border-radius: 24px; background: var(--panel); box-shadow: var(--shadow); }
+    .b-detail-empty { min-height: 420px; display: grid; place-items: center; text-align: center; color: var(--faint); }
+    .b-detail-empty svg { width: 44px; height: 44px; display: block; margin: 0 auto 10px; color: var(--line-2); }
+    .b-id { display: flex; align-items: center; gap: 13px; }
+    .b-id .avatar { width: 50px; height: 50px; flex-basis: 50px; border-radius: 15px; font-size: 23px; }
+    .b-id h2 { margin: 0; font-family: var(--display); font-size: 33px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
+    .b-id p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .b-divider { height: 1px; margin: 23px 0; background: var(--line); }
+    .b-bindbox { min-height: 257px; padding: 22px; border-radius: 18px; background: linear-gradient(145deg, #f3f8ff, #f8fbff 62%); border: 1px solid var(--accent-line); }
+    .b-bindbox.is-bound { background: linear-gradient(145deg, #edf9f2, #f8fdf9 65%); border-color: #bce2cd; }
+    .b-bindbox h3 { margin: 3px 0 4px; font-size: 18px; font-weight: 600; }
+    .b-bindbox p { margin: 0; color: var(--muted); font-size: 12px; }
+    .b-address-edit { display: flex; align-items: center; gap: 0; width: fit-content; max-width: 100%; margin: 18px 0 9px; border: 1px solid var(--accent-line); border-radius: 13px; background: #fff; overflow: hidden; }
+    .b-address-edit span { padding: 9px 0 9px 13px; color: var(--muted); font-family: var(--mono); font-size: 17px; }
+    .b-address-edit input { width: 71px; padding: 9px 12px 9px 1px; border: 0; outline: none; background: transparent; color: var(--accent); font-family: var(--mono); font-size: 20px; font-weight: 600; }
+    .b-quick { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 16px; }
+    .b-quick button { border: 1px solid var(--line); border-radius: 7px; background: #fff; padding: 3px 7px; color: var(--muted); font-family: var(--mono); font-size: 10px; cursor: pointer; }
+    .b-quick button:hover { border-color: var(--accent-line); color: var(--accent); }
+    .b-bound-address { margin: 15px 0 4px; color: var(--accent); font-family: var(--mono); font-size: clamp(25px, 4vw, 39px); font-weight: 700; letter-spacing: -.02em; }
+    .b-bound-meta { color: var(--muted); font-size: 12px; }
+    .b-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 17px; }
+    .b-action-note { margin-left: auto; color: var(--faint); font-size: 11px; }
+    .b-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; margin-top: 17px; }
+    .b-fact { padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; }
+    .b-fact small { display: block; color: var(--faint); font-size: 10px; }
+    .b-fact b { display: block; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 11px; font-weight: 500; }
+
+    /* ---------- C: 两步向导 ---------- */
+    .c-head { max-width: 880px; margin: 8px auto 20px; text-align: center; }
+    .c-head h1 { margin: 6px 0 8px; font-family: var(--display); font-weight: 600; font-size: clamp(37px, 5vw, 54px); letter-spacing: -.03em; line-height: 1.03; }
+    .c-head p { max-width: 560px; margin: 0 auto; color: var(--muted); }
+    .c-stepper { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 20px auto 21px; }
+    .c-step { display: inline-flex; align-items: center; gap: 7px; color: var(--faint); font-size: 12px; }
+    .c-step .num { width: 23px; height: 23px; display: grid; place-items: center; border: 1px solid var(--line-2); border-radius: 50%; background: var(--panel); font-family: var(--mono); font-size: 10px; }
+    .c-step.is-active { color: var(--accent); }
+    .c-step.is-active .num { border-color: var(--accent); background: var(--accent); color: #fff; }
+    .c-step.is-done { color: var(--green); }
+    .c-step.is-done .num { border-color: #bce2cd; background: var(--green-2); color: var(--green); }
+    .c-step-line { width: 30px; height: 1px; background: var(--line); }
+    .c-card { max-width: 860px; margin: 0 auto; padding: 27px 28px 23px; border: 1px solid var(--line); border-radius: 25px; background: var(--panel); box-shadow: var(--shadow); }
+    .c-card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 15px; }
+    .c-card-top h2 { margin: 3px 0 0; font-family: var(--display); font-size: 25px; font-weight: 500; letter-spacing: -.02em; }
+    .c-card-top span { color: var(--faint); font-size: 11px; }
+    .c-search { margin-bottom: 13px; }
+    .c-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; max-height: 470px; overflow: auto; padding: 2px; scrollbar-width: thin; }
+    .c-row { width: 100%; display: flex; align-items: center; gap: 11px; min-height: 55px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 13px; background: #fff; text-align: left; cursor: pointer; transition: .15s; }
+    .c-row:hover { border-color: var(--accent-line); background: #f9fcff; }
+    .c-row.is-selected { border-color: var(--accent); background: var(--accent-2); box-shadow: inset 0 0 0 1px var(--accent); }
+    .c-radio { width: 17px; height: 17px; flex: 0 0 17px; border: 1.5px solid var(--line-2); border-radius: 50%; background: #fff; }
+    .c-row.is-selected .c-radio { border: 5px solid var(--accent); }
+    .c-row-text { min-width: 0; flex: 1; }
+    .c-row-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
+    .c-row-ip { display: block; color: var(--muted); font-family: var(--mono); font-size: 10px; }
+    .c-row-badge { color: var(--green); background: var(--green-2); border-radius: 5px; padding: 2px 5px; font-size: 9px; white-space: nowrap; }
+    .c-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 17px; }
+    .c-foot-note { color: var(--faint); font-size: 11px; }
+    .c-selected { display: flex; align-items: center; gap: 12px; padding: 13px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); margin-bottom: 17px; }
+    .c-selected .avatar { width: 40px; height: 40px; flex-basis: 40px; }
+    .c-selected b { display: block; font-size: 14px; }
+    .c-selected small { display: block; color: var(--muted); font-family: var(--mono); font-size: 11px; }
+    .c-pick-label { margin: 2px 0 9px; color: var(--muted); font-size: 12px; }
+    .c-addresses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .c-address { position: relative; padding: 14px 12px 12px; border: 1px solid var(--line); border-radius: 14px; background: #fff; text-align: left; cursor: pointer; }
+    .c-address:hover { border-color: var(--accent-line); background: #f8fbff; }
+    .c-address.is-picked { border-color: var(--accent); background: var(--accent-2); box-shadow: inset 0 0 0 1px var(--accent); }
+    .c-address .addr { display: block; color: var(--accent); font-family: var(--mono); font-size: 18px; font-weight: 600; line-height: 1.3; }
+    .c-address .hint { display: block; margin-top: 5px; color: var(--faint); font-size: 10px; }
+    .c-address .recommend { position: absolute; top: 8px; right: 8px; color: var(--green); font-size: 9px; }
+    .c-ops { display: flex; align-items: center; gap: 8px; margin-top: 17px; }
+    .c-ops .push { margin-left: auto; }
+    .c-existing { margin: 15px 0; padding: 17px; border: 1px solid #bce2cd; border-radius: 15px; background: var(--green-2); }
+    .c-existing small { color: var(--green); font-size: 11px; }
+    .c-existing strong { display: block; margin-top: 4px; color: var(--green); font-family: var(--mono); font-size: 29px; }
+    .c-success { padding: 20px 10px 8px; text-align: center; }
+    .c-success .check { width: 54px; height: 54px; margin: 0 auto 13px; display: grid; place-items: center; border-radius: 18px; background: var(--green-2); color: var(--green); }
+    .c-success .check svg { width: 28px; height: 28px; }
+    .c-success h2 { margin: 0 0 6px; font-family: var(--display); font-size: 30px; font-weight: 500; }
+    .c-success p { margin: 0; color: var(--muted); font-size: 12px; }
+    .c-success .route { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 20px auto 18px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 15px; background: var(--panel-2); }
+    .c-success .route b { color: var(--accent); font-family: var(--mono); font-size: 21px; }
+    .c-success .route span { color: var(--faint); font-size: 16px; }
+    .c-success .route em { color: var(--muted); font-family: var(--mono); font-size: 14px; font-style: normal; }
+    .c-success .c-ops { justify-content: center; }
+
+    @media (max-width: 860px) {
+      .page { padding: 26px 15px 150px; }
+      .proto-flag { position: static; display: inline-block; margin-bottom: 10px; }
+      .a-head, .b-head { align-items: flex-start; flex-direction: column; gap: 14px; }
+      .a-prefix { align-self: flex-start; }
+      .a-stats { gap: 6px; }
+      .a-stat { display: block; padding: 10px 12px; }
+      .a-stat span { display: block; margin-top: 3px; font-size: 11px; }
+      .a-list-head { display: none; }
+      .a-row { grid-template-columns: 21px minmax(0, 1fr) auto; gap: 9px; padding: 10px 14px; }
+      .a-ip, .a-state, .a-chev { display: none; }
+      .a-count { display: none; }
+      .a-actionbar { align-items: flex-start; flex-direction: column; gap: 7px; padding: 10px 12px; bottom: 70px; }
+      .a-action-controls { justify-content: flex-start; }
+      .a-result-count { display: none; }
+      .b-route { text-align: left; }
+      .b-layout { grid-template-columns: 1fr; }
+      .b-side { padding-top: 15px; }
+      .b-list { max-height: 300px; }
+      .b-detail { min-height: 0; padding: 21px 18px; }
+      .b-facts { gap: 5px; }
+      .b-fact { padding: 9px; }
+      .b-id h2 { font-size: 28px; }
+      .c-card { padding: 20px 15px 18px; }
+      .c-list { grid-template-columns: 1fr; max-height: 360px; }
+      .c-addresses { grid-template-columns: 1fr; }
+      .c-address .addr { font-size: 17px; }
+      .c-step { font-size: 11px; }
+      .c-step-line { width: 15px; }
+      .c-foot { align-items: flex-start; flex-direction: column; }
+      .c-ops { flex-wrap: wrap; }
+      .c-ops .push { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="proto-flag">界面原型 · 假数据 · 不写入配置</div>
+  <div id="root"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="proto-switcher" aria-label="原型方案切换">
+    <button type="button" id="proto-prev" aria-label="上一个方案">‹</button>
+    <span class="variant-label" id="proto-label"></span>
+    <button type="button" id="proto-next" aria-label="下一个方案">›</button>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+      const $ = (sel, root = document) => root.querySelector(sel);
+      const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+      const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+      // 原型数据。真实的插件这里会从 DHCP 租约 + ARP 表 + 静态租约合并。
+      const DEVICES = [
+        { ip: '192.168.1.1',   name: '主路由器',           mac: '02:DA:7A:00:00:10', type: 'router',  online: true },
+        { ip: '192.168.1.2',   name: 'TL-7DR7290',         mac: '02:DA:7A:00:00:1E', type: 'router',  online: true },
+        { ip: '192.168.1.4',   name: 'MIA-AL00',           mac: '02:DA:7A:00:00:08', type: 'phone',   online: true },
+        { ip: '192.168.1.6',   name: '美的空调',           mac: '02:DA:7A:00:00:06', type: 'iot',     online: true },
+        { ip: '192.168.1.39',  name: '厨房温湿度计',       mac: '02:DA:7A:00:00:1F', type: 'iot',     online: false },
+        { ip: '192.168.1.40',  name: '扫地机器人',         mac: '02:DA:7A:00:00:04', type: 'iot',     online: true },
+        { ip: '192.168.1.47',  name: '未命名设备',         mac: '02:DA:7A:00:00:1A', type: 'iot',     online: false },
+        { ip: '192.168.1.58',  name: '智能插座',           mac: '02:DA:7A:00:00:20', type: 'iot',     online: true },
+        { ip: '192.168.1.78',  name: 'COLMO 冰箱',         mac: '02:DA:7A:00:00:18', type: 'iot',     online: true },
+        { ip: '192.168.1.85',  name: '未命名设备',         mac: '02:DA:7A:00:00:21', type: 'iot',     online: false },
+        { ip: '192.168.1.98',  name: 'wlan0',              mac: '02:DA:7A:00:00:0D', type: 'phone',   online: false },
+        { ip: '192.168.1.138', name: 'Watch',              mac: '02:DA:7A:00:00:11', type: 'wearable',online: true },
+        { ip: '192.168.1.154', name: '小爱音箱',           mac: '02:DA:7A:00:00:07', type: 'speaker', online: true },
+        { ip: '192.168.1.161', name: '小米网关',           mac: '02:DA:7A:00:00:16', type: 'hub',     online: true },
+        { ip: '192.168.1.170', name: '未命名设备',         mac: '02:DA:7A:00:00:22', type: 'iot',     online: true },
+        { ip: '192.168.1.173', name: '客厅电视',           mac: '02:DA:7A:00:00:0E', type: 'tv',      online: true },
+        { ip: '192.168.1.178', name: '未命名设备',         mac: '02:DA:7A:00:00:1D', type: 'iot',     online: false },
+        { ip: '192.168.1.196', name: '书房吸顶灯',         mac: '02:DA:7A:00:00:0F', type: 'iot',     online: true },
+        { ip: '192.168.1.203', name: 'COLMO 洗衣机',       mac: '02:DA:7A:00:00:19', type: 'iot',     online: true },
+        { ip: '192.168.1.205', name: '美的热水器',         mac: '02:DA:7A:00:00:0C', type: 'iot',     online: true },
+        { ip: '192.168.1.208', name: '未命名设备',         mac: '02:DA:7A:00:00:23', type: 'iot',     online: false },
+        { ip: '192.168.1.233', name: '未命名设备',         mac: '02:DA:7A:00:00:1C', type: 'iot',     online: false },
+        { ip: '192.168.1.235', name: '卧室路由器',         mac: '02:DA:7A:00:00:0B', type: 'router',  online: true },
+        { ip: '192.168.1.240', name: '书房摄像头',         mac: '02:DA:7A:00:00:12', type: 'camera',  online: true },
+        { ip: '192.168.1.248', name: '书房 NAS',           mac: '02:DA:7A:00:00:05', type: 'nas',     online: true },
+        { ip: '192.168.1.249', name: '打印机',             mac: '02:DA:7A:00:00:1B', type: 'printer', online: false }
+      ];
+      const SEED_BINDINGS = {
+        '192.168.1.161': '10.10.10.128',
+        '192.168.1.173': '10.10.10.129',
+        '192.168.1.78': '10.10.10.130'
+      };
+      const ALIAS_POOL = Array.from({ length: 124 }, (_, i) => '10.10.10.' + (128 + i));
+      let bindings = { ...SEED_BINDINGS };
+      let query = '';
+      let selectedA = null;
+      let filterA = 'all';
+      let selectedB = '192.168.1.161';
+      let bAlias = '';
+      let cStep = 'pick';
+      let cSelected = null;
+      let cChoice = '';
+      let toastTimer = 0;
+
+      const variantParam = (new URLSearchParams(location.search).get('variant') || 'A').toUpperCase();
+      const VARIANT = ['A', 'B', 'C'].includes(variantParam) ? variantParam : 'A';
+      const VARIANT_LABEL = {
+        A: ['清单 + 操作条', '表格里选择，底部完成绑定'],
+        B: ['左右分栏', '左边设备，右边绑定详情'],
+        C: ['两步向导', '先选设备，再选地址']
+      };
+      const byIp = Object.fromEntries(DEVICES.map(d => [d.ip, d]));
+
+      function aliasNumber(alias) { return Number(String(alias).split('.').pop()) || 0; }
+      function numericIps(list) { return [...list].sort((a, b) => aliasNumber(a.ip) - aliasNumber(b.ip)); }
+      function freeAliases() {
+        const used = new Set(Object.values(bindings));
+        return ALIAS_POOL.filter(a => !used.has(a));
+      }
+      function firstFree() { return freeAliases()[0] || ''; }
+      function matchesQuery(d) {
+        const q = query.trim().toLowerCase();
+        if (!q) return true;
+        return d.name.toLowerCase().includes(q) || d.ip.includes(q) || d.mac.toLowerCase().includes(q) || (bindings[d.ip] || '').includes(q);
+      }
+      function avatarText(d) {
+        if (!d.name || d.name.startsWith('未命名')) return String(aliasNumber(d.ip)).padStart(2, '0');
+        return Array.from(d.name)[0].toUpperCase();
+      }
+      function dotHtml(d, withText = true) {
+        return `<span class="status-dot ${d.online ? 'is-on' : ''}"><i></i>${withText ? (d.online ? '在线' : '离线') : ''}</span>`;
+      }
+      function aliasHtml(alias) { return `<span class="alias-chip">${esc(alias)}</span>`; }
+      function searchIcon() {
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>`;
+      }
+      function showToast(message, bad = false) {
+        const el = $('#toast');
+        el.textContent = message;
+        el.classList.toggle('bad', bad);
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+      }
+      function bindDevice(ip, alias) {
+        if (!byIp[ip]) return false;
+        if (!freeAliases().includes(alias)) { showToast('这个 10 段地址已被占用，换一个试试。', true); return false; }
+        bindings[ip] = alias;
+        showToast(`已绑定：${alias} → ${ip}`);
+        return true;
+      }
+      function unbindDevice(ip) {
+        if (!bindings[ip]) return;
+        delete bindings[ip];
+        showToast(`已解除 ${ip} 的绑定`);
+      }
+
+      /* ============ A ============ */
+      function filteredA() {
+        let list = DEVICES.filter(matchesQuery);
+        if (filterA === 'bound') list = list.filter(d => bindings[d.ip]);
+        if (filterA === 'free') list = list.filter(d => !bindings[d.ip]);
+        return numericIps(list);
+      }
+      function rowA(d) {
+        const bound = bindings[d.ip];
+        const selected = selectedA === d.ip;
+        return `<button type="button" class="a-row ${selected ? 'is-selected' : ''}" data-select-ip="${esc(d.ip)}" aria-pressed="${selected}">
+          <span class="a-check" aria-hidden="true">✓</span>
+          <span class="a-device"><span class="avatar" aria-hidden="true">${esc(avatarText(d))}</span><span class="a-device-text"><span class="a-name">${esc(d.name)}</span><span class="a-mac mono">${esc(d.mac)}</span></span></span>
+          <span class="a-ip mono">${esc(d.ip)}</span>
+          <span class="a-alias">${bound ? aliasHtml(bound) : '<span class="muted">未绑定</span>'}</span>
+          <span class="a-state">${dotHtml(d, true)}</span>
+          <span class="a-chev" aria-hidden="true">›</span>
+        </button>`;
+      }
+      function listAHtml() {
+        const items = filteredA();
+        if (!items.length) return `<div class="empty-state"><b>没有匹配的设备</b><span>清空搜索，或换一个筛选条件。</span></div>`;
+        return items.map(rowA).join('');
+      }
+      function actionBarA() {
+        if (!selectedA || !byIp[selectedA]) return '';
+        const d = byIp[selectedA];
+        const bound = bindings[selectedA];
+        if (bound) {
+          return `<div class="a-actionbar">
+            <div class="a-action-copy"><span class="eyebrow">已绑定</span><b>${esc(d.name)}</b><span class="mono">${esc(d.ip)}</span></div>
+            <div class="a-action-controls"><span class="a-bound">${aliasHtml(bound)}</span><button class="btn danger" type="button" data-unbind-ip="${esc(d.ip)}">解除绑定</button><button class="a-x" type="button" data-cancel-select aria-label="取消选择">×</button></div>
+          </div>`;
+        }
+        const free = freeAliases();
+        if (!free.length) {
+          return `<div class="a-actionbar"><div class="a-action-copy"><b>10 段地址池已用完</b></div><button class="a-x" type="button" data-cancel-select aria-label="取消选择">×</button></div>`;
+        }
+        const options = free.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('');
+        return `<div class="a-actionbar">
+          <div class="a-action-copy"><span class="eyebrow">已选中</span><b>${esc(d.name)}</b><span class="mono">${esc(d.ip)}</span></div>
+          <div class="a-action-controls"><label for="a-alias">绑定到 10 段</label><select class="a-select" id="a-alias">${options}</select><button class="btn primary" type="button" data-bind-a>确认绑定</button><button class="a-x" type="button" data-cancel-select aria-label="取消选择">×</button></div>
+        </div>`;
+      }
+      function renderA() {
+        const bound = Object.keys(bindings).length;
+        const free = freeAliases().length;
+        const count = { all: DEVICES.length, bound, free: DEVICES.length - bound };
+        $('#root').innerHTML = `
+        <div class="page">
+          <header class="a-head">
+            <div>
+              <p class="eyebrow">iStoreOS · 服务 / 内网设备暴露</p>
+              <h1>家里设备</h1>
+              <p class="a-desc">下面列出家里全部设备。选一台，再为它挑一个 10.10.10.x 地址。绑定后，在 Tailscale 里访问这个新地址，就会到这台设备。</p>
+            </div>
+            <div class="a-prefix"><span class="status-dot is-on"><i></i></span><div><small>Tailscale 已宣告</small><b class="mono">10.10.10.0/24</b></div></div>
+          </header>
+          <div class="a-stats">
+            <div class="a-stat"><b>${DEVICES.length}</b><span>台设备</span></div>
+            <div class="a-stat"><b>${bound}</b><span>台已绑定</span></div>
+            <div class="a-stat"><b>${free}</b><span>个 10 段地址空闲</span></div>
+          </div>
+          <section class="a-panel">
+            <div class="a-toolbar">
+              <div class="search-wrap">${searchIcon()}<input id="a-search" class="search-input" type="search" placeholder="搜索名称、IP 或 MAC…" value="${esc(query)}" autocomplete="off" spellcheck="false"></div>
+              <div class="a-filters" role="group" aria-label="筛选设备">
+                <button class="a-filter" type="button" data-filter-a="all" aria-pressed="${filterA === 'all'}">全部 <b>${count.all}</b></button>
+                <button class="a-filter" type="button" data-filter-a="bound" aria-pressed="${filterA === 'bound'}">已绑定 <b>${count.bound}</b></button>
+                <button class="a-filter" type="button" data-filter-a="free" aria-pressed="${filterA === 'free'}">未绑定 <b>${count.free}</b></button>
+              </div>
+              <span class="a-result-count"><span id="a-result-count">${filteredA().length}</span> 条</span>
+            </div>
+            <div class="a-list-head" aria-hidden="true"><span></span><span>设备 / MAC</span><span>家里地址</span><span>10 段绑定</span><span>状态</span><span></span></div>
+            <div id="a-list">${listAHtml()}</div>
+          </section>
+        </div>
+        ${actionBarA()}`;
+      }
+
+      /* ============ B ============ */
+      function bRow(d) {
+        return `<button type="button" class="b-row ${selectedB === d.ip ? 'is-selected' : ''}" data-select-ip="${esc(d.ip)}" aria-pressed="${selectedB === d.ip}">
+          <span class="b-dot ${d.online ? 'is-on' : ''}" title="${d.online ? '在线' : '离线'}"></span>
+          <span class="b-row-text"><span class="b-row-name">${esc(d.name)}</span><span class="b-row-ip mono">${esc(d.ip)}</span></span>
+          <span class="b-row-chev" aria-hidden="true">›</span>
+        </button>`;
+      }
+      function listBHtml() {
+        const matches = numericIps(DEVICES.filter(matchesQuery));
+        const bound = matches.filter(d => bindings[d.ip]);
+        const free = matches.filter(d => !bindings[d.ip]);
+        if (!matches.length) return `<div class="b-group-empty">没有匹配的设备。</div>`;
+        return `${bound.length ? `<div class="b-group">已绑定 · ${bound.length}</div>${bound.map(bRow).join('')}` : ''}
+                ${free.length ? `<div class="b-group">未绑定 · ${free.length}</div>${free.map(bRow).join('')}` : ''}`;
+      }
+      function bDetailHtml() {
+        const d = byIp[selectedB];
+        if (!d) return `<div class="b-detail-empty"><div>${searchIcon()}<div>从左边选一台设备</div></div></div>`;
+        const bound = bindings[d.ip];
+        const free = freeAliases();
+        const currentSuffix = bAlias ? bAlias.split('.').pop() : (free[0] ? free[0].split('.').pop() : '');
+        const quick = free.slice(0, 7).map(a => `<button type="button" data-b-alias="${esc(a)}">${aliasNumber(a)}</button>`).join('');
+        const body = bound
+          ? `<div class="b-bindbox is-bound">
+              <p class="eyebrow" style="color:var(--green)">已绑定</p>
+              <div class="b-bound-address">${esc(bound)}</div>
+              <div class="b-bound-meta">在 Tailscale 里访问这个地址，就会到 ${esc(d.ip)}。</div>
+              <div class="b-actions"><button class="btn danger" type="button" data-unbind-ip="${esc(d.ip)}">解除绑定</button><span class="b-action-note">开关由这张映射表决定</span></div>
+            </div>`
+          : `<div class="b-bindbox">
+              <p class="eyebrow">未绑定</p>
+              <h3>给它一个 10 段地址</h3>
+              <p>地址来自 10.10.10.128–251，绑定后可以在 Tailscale 里直接访问。</p>
+              <div class="b-address-edit"><span>10.10.10.</span><input id="b-suffix" type="text" inputmode="numeric" maxlength="3" value="${esc(currentSuffix)}" aria-label="10 段地址最后一段"></div>
+              <div class="b-quick" aria-label="可用地址">${quick}</div>
+              <div class="b-actions"><button class="btn primary" type="button" data-bind-b>确认绑定</button><span class="b-action-note">${free.length} 个地址空闲</span></div>
+            </div>`;
+        return `
+          <div class="b-id"><span class="avatar" aria-hidden="true">${esc(avatarText(d))}</span><div><h2>${esc(d.name)}</h2><p class="mono">${esc(d.ip)} · ${esc(d.mac)}</p></div></div>
+          <div class="b-divider"></div>
+          ${body}
+          <div class="b-facts">
+            <div class="b-fact"><small>家里地址</small><b>${esc(d.ip)}</b></div>
+            <div class="b-fact"><small>状态</small><b>${d.online ? '在线' : '离线'}</b></div>
+            <div class="b-fact"><small>10 段入口</small><b>${bound ? esc(bound) : '未绑定'}</b></div>
+          </div>`;
+      }
+      function renderB() {
+        const freeCount = freeAliases().length;
+        const d = byIp[selectedB];
+        if (d && !bindings[d.ip] && (!bAlias || !freeAliases().includes(bAlias))) bAlias = firstFree();
+        if (!selectedB) selectedB = '192.168.1.161';
+        $('#root').innerHTML = `
+        <div class="page">
+          <header class="b-head">
+            <div><p class="eyebrow">iStoreOS · 地址簿</p><h1>把 192 设备接到 10 段</h1><p>左边是家里所有设备，右边是它的 10 段地址。</p></div>
+            <div class="b-route">Tailscale 前缀 <b>10.10.10.0/24</b><span>${freeCount} 个空闲地址</span></div>
+          </header>
+          <div class="b-layout">
+            <aside class="b-side" aria-label="家里设备列表">
+              <div class="b-side-top">
+                <p class="eyebrow">HOME DEVICES</p>
+                <h2>所有设备</h2>
+                <div class="search-wrap">${searchIcon()}<input id="b-search" class="search-input" type="search" placeholder="搜索名称、IP、MAC…" value="${esc(query)}" autocomplete="off" spellcheck="false"></div>
+              </div>
+              <div class="b-list" id="b-list">${listBHtml()}</div>
+              <div class="b-side-foot"><b>${DEVICES.length} 台设备</b> · ${Object.keys(bindings).length} 台已绑定<br>数据来自 DHCP 租约与 ARP 表</div>
+            </aside>
+            <main class="b-detail" id="b-detail" aria-live="polite">${bDetailHtml()}</main>
+          </div>
+        </div>`;
+      }
+
+      /* ============ C ============ */
+      function stepC(n) {
+        const labels = ['选择设备', '选择地址', '完成'];
+        const order = { pick: 1, alias: 2, done: 3 };
+        const current = order[cStep];
+        return `<div class="c-stepper" aria-label="步骤">${labels.map((label, i) => {
+          const num = i + 1;
+          const cls = num < current ? 'is-done' : num === current ? 'is-active' : '';
+          return `${i ? '<span class="c-step-line"></span>' : ''}<span class="c-step ${cls}"><span class="num">${num}</span>${label}</span>`;
+        }).join('')}</div>`;
+      }
+      function cRow(d) {
+        const bound = bindings[d.ip];
+        return `<button type="button" class="c-row ${cSelected === d.ip ? 'is-selected' : ''}" data-select-ip="${esc(d.ip)}" aria-pressed="${cSelected === d.ip}">
+          <span class="c-radio" aria-hidden="true"></span>
+          <span class="c-row-text"><span class="c-row-name">${esc(d.name)}</span><span class="c-row-ip">${esc(d.ip)} · ${d.online ? '在线' : '离线'}</span></span>
+          ${bound ? '<span class="c-row-badge">已绑定</span>' : ''}
+        </button>`;
+      }
+      function cPickHtml() {
+        const items = numericIps(DEVICES.filter(matchesQuery));
+        return `<div class="c-card">
+          <div class="c-card-top"><div><p class="eyebrow">第一步</p><h2>选择一台家里设备</h2></div><span>共 ${DEVICES.length} 台 · 已绑定 ${Object.keys(bindings).length} 台</span></div>
+          <div class="search-wrap c-search">${searchIcon()}<input id="c-search" class="search-input" type="search" placeholder="搜索名称、IP 或 MAC…" value="${esc(query)}" autocomplete="off" spellcheck="false"></div>
+          <div class="c-list" id="c-list">${items.length ? items.map(cRow).join('') : '<div class="empty-state"><b>没有匹配的设备</b><span>清空搜索再试一次。</span></div>'}</div>
+          <div class="c-foot"><span class="c-foot-note">列表里的地址都来自家里的 192.168.1.0/24 网段</span><span class="c-foot-note">选中后进入下一步 →</span></div>
+        </div>`;
+      }
+      function cAliasHtml() {
+        const d = byIp[cSelected];
+        if (!d) return cPickHtml();
+        const bound = bindings[d.ip];
+        const free = freeAliases();
+        const selectedDevice = `<div class="c-selected"><span class="avatar" aria-hidden="true">${esc(avatarText(d))}</span><div><b>${esc(d.name)}</b><small>${esc(d.ip)} · ${esc(d.mac)}</small></div></div>`;
+        if (bound) {
+          return `<div class="c-card">
+            <div class="c-card-top"><div><p class="eyebrow">第二步</p><h2>这台设备已经绑定</h2></div></div>
+            ${selectedDevice}
+            <div class="c-existing"><small>10 段入口</small><strong>${esc(bound)}</strong></div>
+            <div class="c-ops"><button class="btn subtle" type="button" data-c-back>← 返回重新选择</button><span class="push"></span><button class="btn danger" type="button" data-unbind-ip="${esc(d.ip)}">解除绑定</button></div>
+          </div>`;
+        }
+        if (!cChoice || !free.includes(cChoice)) cChoice = free[0] || '';
+        const picks = free.slice(0, 3);
+        const options = picks.map((a, i) => `<button type="button" class="c-address ${cChoice === a ? 'is-picked' : ''}" data-c-alias="${esc(a)}"><span class="addr">${esc(a)}</span><span class="hint">${i === 0 ? '第一个可用地址' : '可用地址'}</span>${i === 0 ? '<span class="recommend">建议</span>' : ''}</button>`).join('');
+        return `<div class="c-card">
+          <div class="c-card-top"><div><p class="eyebrow">第二步</p><h2>给它选一个 10 段地址</h2></div><span>地址池 10.10.10.128–251</span></div>
+          ${selectedDevice}
+          <p class="c-pick-label">选一个空闲地址，Tailscale 里之后访问它就行。</p>
+          <div class="c-addresses">${options || '<div class="empty-state">地址池已用完</div>'}</div>
+          <div class="c-ops"><button class="btn subtle" type="button" data-c-back>← 返回重新选择</button><span class="push"></span><button class="btn primary" type="button" data-bind-c ${cChoice ? '' : 'disabled'}>确认绑定 ${esc(cChoice)}</button></div>
+        </div>`;
+      }
+      function cDoneHtml() {
+        const d = byIp[cSelected];
+        if (!d || !bindings[d.ip]) return cPickHtml();
+        return `<div class="c-card"><div class="c-success">
+          <div class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg></div>
+          <h2>绑定完成</h2>
+          <p>现在可以在 Tailscale 里访问这个新地址了。</p>
+          <div class="route"><b>${esc(bindings[d.ip])}</b><span>→</span><em>${esc(d.ip)}</em></div>
+          <div class="c-ops"><button class="btn primary" type="button" data-c-again>再绑一台</button><button class="btn" type="button" data-c-back>返回设备列表</button></div>
+        </div></div>`;
+      }
+      function renderC() {
+        $('#root').innerHTML = `
+        <div class="page">
+          <header class="c-head">
+            <p class="eyebrow">iStoreOS · 内网设备暴露</p>
+            <h1>给家里的设备<br>发一个 10 段门牌</h1>
+            <p>先选设备，再选一个空闲的 10.10.10.x 地址。完成后，在 Tailscale 里只访问这个新地址。</p>
+          </header>
+          ${stepC()}
+          ${cStep === 'pick' ? cPickHtml() : cStep === 'alias' ? cAliasHtml() : cDoneHtml()}
+        </div>`;
+      }
+
+      /* ============ 交互 ============ */
+      function render() {
+        if (VARIANT === 'A') renderA();
+        else if (VARIANT === 'B') renderB();
+        else renderC();
+      }
+      function refreshSearchList() {
+        if (VARIANT === 'A') {
+          const list = $('#a-list');
+          if (list) list.innerHTML = listAHtml();
+          const rc = $('#a-result-count');
+          if (rc) rc.textContent = filteredA().length;
+        } else if (VARIANT === 'B') {
+          const list = $('#b-list');
+          if (list) list.innerHTML = listBHtml();
+        } else {
+          const list = $('#c-list');
+          if (list) list.innerHTML = numericIps(DEVICES.filter(matchesQuery)).map(cRow).join('') || '<div class="empty-state"><b>没有匹配的设备</b><span>清空搜索再试一次。</span></div>';
+        }
+      }
+
+      document.addEventListener('click', (event) => {
+        const target = event.target;
+        const row = target.closest('[data-select-ip]');
+        if (row) {
+          const ip = row.getAttribute('data-select-ip');
+          if (VARIANT === 'A') { selectedA = ip; renderA(); }
+          else if (VARIANT === 'B') { selectedB = ip; const d = byIp[ip]; bAlias = d && !bindings[ip] ? firstFree() : ''; renderB(); }
+          else { cSelected = ip; cStep = 'alias'; cChoice = bindings[ip] || firstFree(); renderC(); }
+          return;
+        }
+        const filter = target.closest('[data-filter-a]');
+        if (filter) { filterA = filter.getAttribute('data-filter-a'); renderA(); return; }
+        if (target.closest('[data-cancel-select]')) { selectedA = null; renderA(); return; }
+        if (target.closest('[data-bind-a]')) {
+          const select = $('#a-alias');
+          if (selectedA && select) bindDevice(selectedA, select.value);
+          renderA();
+          return;
+        }
+        const quickB = target.closest('[data-b-alias]');
+        if (quickB) { bAlias = quickB.getAttribute('data-b-alias'); renderB(); return; }
+        if (target.closest('[data-bind-b]')) {
+          const suffix = ($('#b-suffix') || {}).value || '';
+          const alias = '10.10.10.' + suffix;
+          if (bindDevice(selectedB, alias)) { bAlias = ''; renderB(); }
+          return;
+        }
+        const pickC = target.closest('[data-c-alias]');
+        if (pickC) { cChoice = pickC.getAttribute('data-c-alias'); renderC(); return; }
+        if (target.closest('[data-bind-c]')) {
+          if (cSelected && cChoice && bindDevice(cSelected, cChoice)) { cStep = 'done'; renderC(); }
+          return;
+        }
+        if (target.closest('[data-c-back]')) { cStep = 'pick'; cChoice = ''; renderC(); return; }
+        if (target.closest('[data-c-again]')) { cStep = 'pick'; cSelected = null; cChoice = ''; query = ''; renderC(); return; }
+        const unbind = target.closest('[data-unbind-ip]');
+        if (unbind) {
+          const ip = unbind.getAttribute('data-unbind-ip');
+          unbindDevice(ip);
+          if (VARIANT === 'A') renderA();
+          else if (VARIANT === 'B') { bAlias = firstFree(); renderB(); }
+          else { cStep = 'alias'; cChoice = firstFree(); renderC(); }
+          return;
+        }
+      });
+
+      document.addEventListener('input', (event) => {
+        const target = event.target;
+        if (target.id === 'a-search' || target.id === 'b-search' || target.id === 'c-search') {
+          query = target.value;
+          refreshSearchList();
+          return;
+        }
+        if (target.id === 'b-suffix') {
+          const digits = target.value.replace(/\D/g, '').slice(0, 3);
+          if (target.value !== digits) target.value = digits;
+          bAlias = digits ? '10.10.10.' + digits : '';
+        }
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.target.closest && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          event.preventDefault();
+          goVariant(event.key === 'ArrowLeft' ? -1 : 1);
+        }
+      });
+
+      /* ============ 原型方案切换 ============ */
+      const ORDER = ['A', 'B', 'C'];
+      function goVariant(delta) {
+        const next = ORDER[(ORDER.indexOf(VARIANT) + delta + ORDER.length) % ORDER.length];
+        const url = new URL(location.href);
+        url.searchParams.set('variant', next);
+        location.href = url.href;
+      }
+      $('#proto-prev').addEventListener('click', () => goVariant(-1));
+      $('#proto-next').addEventListener('click', () => goVariant(1));
+      $('#proto-label').innerHTML = `<b>${VARIANT}</b>${VARIANT_LABEL[VARIANT][0]}<small>← → 切换</small>`;
+
+      render();
+    })();
+  </script>
+</body>
+</html>
