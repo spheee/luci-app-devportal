@@ -16,9 +16,9 @@
 | 项目 | 值 |
 | --- | --- |
 | 包名 | `luci-app-devportal` |
-| 版本 | `0.1.0-1`（`PKG_VERSION=0.1.0`，`PKG_RELEASE=1`） |
+| 版本 | `0.1.0-2`（`PKG_VERSION=0.1.0`，`PKG_RELEASE=2`） |
 | 架构 | `all`（纯 Lua / shell / JavaScript / CSS，无二进制） |
-| 产物文件名 | `luci-app-devportal_0.1.0-1_all.ipk` |
+| 产物文件名 | `luci-app-devportal_0.1.0-2_all.ipk` |
 | `.ipk` 容器 | OpenWrt 24.10 格式：外层 gzip 压缩 tar，内含 `./debian-binary`、`./data.tar.gz`、`./control.tar.gz` |
 | 安装位置 | `root/` 树按原路径安装到 `/`（`/etc/config`、`/etc/init.d`、`/usr/...`、`/www/...`） |
 | conffiles | `/etc/config/devportal` |
@@ -69,8 +69,8 @@ cd /path/to/luci-app-devportal
 产物（`dist/` 已写入 `.gitignore`）：
 
 ```text
-dist/luci-app-devportal_0.1.0-1_all.ipk
-dist/luci-app-devportal_0.1.0-1_all.ipk.sha256
+dist/luci-app-devportal_0.1.0-2_all.ipk
+dist/luci-app-devportal_0.1.0-2_all.ipk.sha256
 ```
 
 常用选项：
@@ -136,14 +136,14 @@ SDK 产物）：
 
 ```sh
 # 结构 + 元数据 + 权限检查
-./scripts/verify-ipk.sh dist/luci-app-devportal_0.1.0-1_all.ipk
+./scripts/verify-ipk.sh dist/luci-app-devportal_0.1.0-2_all.ipk
 
 # 额外与当前 root/ 源树逐文件比较（文件列表、内容、权限位）
-./scripts/verify-ipk.sh --root root dist/luci-app-devportal_0.1.0-1_all.ipk
+./scripts/verify-ipk.sh --root root dist/luci-app-devportal_0.1.0-2_all.ipk
 
 # 校验 sha256
-shasum -a 256 -c dist/luci-app-devportal_0.1.0-1_all.ipk.sha256   # macOS
-sha256sum -c dist/luci-app-devportal_0.1.0-1_all.ipk.sha256       # Linux
+(cd dist && shasum -a 256 -c luci-app-devportal_0.1.0-2_all.ipk.sha256)   # macOS
+(cd dist && sha256sum -c luci-app-devportal_0.1.0-2_all.ipk.sha256)       # Linux
 ```
 
 `verify-ipk.sh` 只解包到临时目录（`mktemp -d`），不安装、不改任何系统配置。
@@ -255,11 +255,11 @@ make package/luci-app-devportal/compile V=s
 编译成功后，`.ipk` 位于 SDK 的：
 
 ```text
-bin/packages/<arch>/<feed>/luci-app-devportal_0.1.0-1_all.ipk
+bin/packages/<arch>/<feed>/luci-app-devportal_0.1.0-2_all.ipk
 ```
 
 例如本地 feed 名为 `devportal`、架构 `x86_64` 时为
-`bin/packages/x86_64/devportal/luci-app-devportal_0.1.0-1_all.ipk`；直接拷到
+`bin/packages/x86_64/devportal/luci-app-devportal_0.1.0-2_all.ipk`；直接拷到
 `package/` 时 feed 通常显示为 `base`。用 `find bin -name 'luci-app-devportal_*.ipk'`
 可以定位。
 
@@ -273,7 +273,7 @@ LuCI  →  3. Applications  →  luci-app-devportal
 
 ### 2.5 Makefile 说明
 
-- `PKG_NAME=luci-app-devportal`、`PKG_VERSION=0.1.0`、`PKG_RELEASE=1`、
+- `PKG_NAME=luci-app-devportal`、`PKG_VERSION=0.1.0`、`PKG_RELEASE=2`、
   `PKGARCH:=all`、`SECTION:=luci`、`CATEGORY:=LuCI`、`SUBMENU:=3. Applications`。
 - `DEPENDS` 见第 0 节；按 iStoreOS 24.10.8 的实际包名填写
   （`nftables-json` 而不是 `nftables`）。
@@ -317,11 +317,11 @@ LuCI  →  3. Applications  →  luci-app-devportal
 
 ```sh
 # 方式 1：scp（需要设备上的 sftp-server）
-scp dist/luci-app-devportal_0.1.0-1_all.ipk root@10.10.10.252:/tmp/
+scp dist/luci-app-devportal_0.1.0-2_all.ipk root@10.10.10.252:/tmp/
 
 # 方式 2：设备没有 sftp-server 时，用 ssh + cat
-cat dist/luci-app-devportal_0.1.0-1_all.ipk | \
-  ssh root@10.10.10.252 'cat > /tmp/luci-app-devportal_0.1.0-1_all.ipk'
+cat dist/luci-app-devportal_0.1.0-2_all.ipk | \
+  ssh root@10.10.10.252 'cat > /tmp/luci-app-devportal_0.1.0-2_all.ipk'
 ```
 
 ### 3.2 安装
@@ -329,7 +329,7 @@ cat dist/luci-app-devportal_0.1.0-1_all.ipk | \
 ```sh
 ssh root@10.10.10.252 '
   # 依赖一般已随 iStoreOS 24.10 预装；如需刷新索引可先 opkg update
-  opkg install /tmp/luci-app-devportal_0.1.0-1_all.ipk
+  opkg install /tmp/luci-app-devportal_0.1.0-2_all.ipk
 '
 ```
 
@@ -375,7 +375,7 @@ ssh root@10.10.10.252 '
 如果 `opkg install` 提示同版本已安装，可加 `--force-reinstall`：
 
 ```sh
-opkg install --force-reinstall /tmp/luci-app-devportal_0.1.0-1_all.ipk
+opkg install --force-reinstall /tmp/luci-app-devportal_0.1.0-2_all.ipk
 ```
 
 ### 3.4 重启服务 / 手动重载
@@ -397,7 +397,7 @@ ssh root@10.10.10.252 '
 ### 3.5 升级
 
 ```sh
-scp dist/luci-app-devportal_0.1.0-1_all.ipk root@10.10.10.252:/tmp/devportal.ipk
+scp dist/luci-app-devportal_0.1.0-2_all.ipk root@10.10.10.252:/tmp/devportal.ipk
 ssh root@10.10.10.252 'opkg install /tmp/devportal.ipk'
 ```
 

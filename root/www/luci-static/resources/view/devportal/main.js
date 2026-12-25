@@ -219,6 +219,11 @@ var ICON_INFO = '<svg class="dv-empty-icon" viewBox="0 0 24 24" fill="none" stro
 /* ------------------------------------------------------------------ */
 
 return view.extend({
+	// Changes are submitted directly by the action bar, outside LuCI's UCI form.
+	handleSave: null,
+	handleSaveApply: null,
+	handleReset: null,
+
 	render: function() {
 		var self = this;
 
@@ -414,11 +419,10 @@ return view.extend({
 		function buildShell() {
 			return '' +
 			'<div class="dv-wrap">' +
-				'<header class="dv-head">' +
+				'<div class="dv-head">' +
 					'<div class="dv-head-main">' +
-						'<p class="dv-eyebrow">iStoreOS · 服务 / 内网设备暴露</p>' +
 						'<h1 class="dv-title">内网设备暴露</h1>' +
-						'<p class="dv-desc">下面列出家里 192.168.1.0/24 的设备。选一台设备，再为它分配一个 10.10.10.x 别名；之后在 Tailscale 里访问这个别名，就会到达那台设备。原有的 192 直连路径不会被修改。</p>' +
+						'<p class="dv-desc">为 192.168.1.0/24 内的设备分配 10.10.10.x 别名，即可通过 Tailscale 访问。原内网地址仍可直连。</p>' +
 					'</div>' +
 					'<div class="dv-head-side">' +
 						'<div class="dv-prefix-card">' +
@@ -437,12 +441,12 @@ return view.extend({
 							'</button>' +
 						'</div>' +
 					'</div>' +
-				'</header>' +
+				'</div>' +
 				'<div class="dv-banners" data-banners></div>' +
 				'<div class="dv-stats" role="group" aria-label="设备与地址池概览">' +
 					'<div class="dv-stat"><b class="dv-stat-num" data-stat="devices">–</b><span class="dv-stat-label">台设备</span></div>' +
 					'<div class="dv-stat"><b class="dv-stat-num" data-stat="bound">–</b><span class="dv-stat-label">台已绑定</span></div>' +
-					'<div class="dv-stat" title="空闲可分配的别名数量；已停用设备仍保留并占用其别名"><b class="dv-stat-num" data-stat="free">–</b><span class="dv-stat-label">个 10 段地址空闲</span></div>' +
+					'<div class="dv-stat" title="空闲可分配的别名数量；已停用设备仍保留并占用其别名"><b class="dv-stat-num" data-stat="free">–</b><span class="dv-stat-label">个空闲别名</span></div>' +
 				'</div>' +
 				'<section class="dv-panel" aria-labelledby="dv-list-title">' +
 					'<h2 class="dv-sr-only" id="dv-list-title">家里设备</h2>' +
@@ -459,7 +463,7 @@ return view.extend({
 						'<span class="dv-result-count" aria-live="polite"><span data-result-count>–</span> 条</span>' +
 					'</div>' +
 					'<div class="dv-thead" aria-hidden="true">' +
-						'<span></span><span>设备 / MAC</span><span>家里地址</span><span>10 段绑定</span><span>状态</span><span>操作</span>' +
+						'<span></span><span>设备 / MAC</span><span>内网 IP</span><span>Tailscale 别名</span><span>状态</span><span>操作</span>' +
 					'</div>' +
 					'<div class="dv-list" data-list aria-busy="true"></div>' +
 				'</section>' +

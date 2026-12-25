@@ -60,7 +60,7 @@ iStoreOS / OpenWrt LuCI 插件：给选中的家里 `192.168.1.x` 设备分配�
 
 ```sh
 ./scripts/build-ipk.sh
-# 产物：dist/luci-app-devportal_0.1.0-1_all.ipk
+# 产物：dist/luci-app-devportal_0.1.0-2_all.ipk
 ```
 
 然后，在能通过 Tailscale 访问 iStoreOS 的机器上：
