@@ -1,10 +1,7 @@
 # luci-app-devportal 设计文档
 
-> 版本：0.1.0（实现状态）
-> 状态：M1–M4 代码已完成。后端在 iStoreOS 的隔离 `/tmp` 环境里用 mock
-> `nft`/`ip` 跑过测试；也已在真实 iStoreOS 上临时安装并验证过 CLI 绑定、
-> PVE / 公司 Mac 经 Tailscale 访问、重启恢复、解除和卸载。管理员登录后的
-> 浏览器点测仍需确认。构建说明见 [docs/BUILD.md](docs/BUILD.md)。
+> 当前版本为 0.1.0-2。已完成 M1–M4，验证范围见第 14 节。示例 MAC 为模拟值，内网 IP 保留原地址规划。
+> 构建说明见 [docs/BUILD.md](docs/BUILD.md)。
 > 关联文件：[README.md](README.md)、[界面原型](docs/ui-prototype/index.html)
 
 ## 1. 背景
@@ -491,8 +488,7 @@ POST /cgi-bin/luci/admin/services/devportal/api/toggle
   均返回 200；`/etc/init.d/devportal stop/start` 可清理并重建；解除绑定后
   `/32` 和表被清理、别名不可达；最后 `opkg remove` 并清理了 `/etc/devportal`
   状态和临时文件。验收后 iStoreOS 已回到安装前状态。
-- 现场“管理员登录后的 LuCI 页面交互”尚未点测；HTTP controller 的 CSRF 修复
-  已做静态/单测核对，等待实际登录后确认。
+- 已在登录后的 LuCI 页面核对 Argon 主题显示、刷新按钮位置及已有绑定。CSRF 由控制器测试覆盖，未在实机页面提交新的绑定。
 
 ## 15. 实施阶段
 

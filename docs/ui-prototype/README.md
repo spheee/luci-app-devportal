@@ -6,7 +6,7 @@
 open index.html
 ```
 
-这个原型只回答一个问题：**iStoreOS 插件里“所有家里设备 → 选中 → 绑定 10 段地址”的界面应该长什么样。** 所有设备数据都是假数据，绑定只存在浏览器内存里，刷新页面会恢复初始的三条绑定；不会调用任何真实接口，也不会改配置。
+这个原型只回答一个问题：**iStoreOS 插件里“所有家里设备 → 选中 → 绑定 10 段地址”的界面应该长什么样。** 原型和截图中的 MAC 为模拟值，内网 IP 沿用示例网络规划。绑定只存在浏览器内存里，刷新页面会恢复初始的三条绑定；不会调用任何真实接口，也不会改配置。
 
 ## 三个方案（底部悬浮条或 ← → 切换）
 
@@ -31,7 +31,7 @@ open index.html
 
 - `index.html`：完整原型（内联 CSS/JS、内联 SVG）。
 - `proto-A.png` / `proto-B.png` / `proto-C.png`：三个方案的初始界面截图。
-- `proto-A-selected.png`、`proto-B-unbound.png`、`proto-C-step2.png`、`proto-C-done.png`、`proto-A-bound.png`：交互状态截图。
+- `proto-A-selected.png`、`proto-B-unbound.png`、`proto-B-bound.png`、`proto-C-step2.png`、`proto-C-done.png`、`proto-A-bound.png`：交互状态截图。
 - `proto-A-mobile.png`：390px 宽度下的 A 方案。
 
 没有修改 iStoreOS、PVE、Tailscale 或任何网络配置。

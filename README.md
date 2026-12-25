@@ -1,16 +1,10 @@
 # luci-app-devportal
 
-iStoreOS / OpenWrt LuCI 插件：给选中的家里 `192.168.1.x` 设备分配一个
-`10.10.10.x` 别名，通过 PVE 的 Tailscale 子网路由访问，避开公司网络的
-`192.168.1.0/24` 地址冲突。
+当远程网络和家庭局域网都使用 `192.168.1.0/24` 时，可以在 iStoreOS 上给选定设备分配一个 `10.10.10.x` 别名。通过 Tailscale 访问别名即可连接家里的设备，原内网地址仍可直连。
 
-> **当前状态：0.1.0 代码完成，可以打包安装。** 已实现 LuCI 页面、Lua 后端、
-> controller、开机恢复和 `.ipk` 打包。已在 iStoreOS 24.10.8 上做过一次临时
-> 安装和真实 nft/ip 验收：绑定 `192.168.1.161 → 10.10.10.128` 后，PVE 和
-> 公司 Mac 通过 Tailscale 访问都返回 HTTP 200；解除、重启恢复、卸载和清理均
-> 验证过，之后已恢复原状。LuCI 页面在管理员登录后的最终浏览器点测仍需确认。
-> 架构见 [DESIGN.md](DESIGN.md)，构建和安装细节见
-> [docs/BUILD.md](docs/BUILD.md)。
+**[下载 0.1.0-2 安装包和校验文件](https://github.com/spheee/luci-app-devportal/releases/tag/v0.1.0-2)** · [安装与使用](#安装与使用) · [构建说明](docs/BUILD.md) · [设计文档](DESIGN.md)
+
+已在 iStoreOS 24.10.8 上验证从 0.1.0-1 升级、Argon 主题下的页面显示和已有绑定保留。示例映射为 `192.168.1.161 → 10.10.10.128`。
 
 ## 它做什么
 
@@ -56,24 +50,19 @@ iStoreOS / OpenWrt LuCI 插件：给选中的家里 `192.168.1.x` 设备分配�
 
 ## 安装与使用
 
-先在仓库里打包：
+先核对上方地址规划，确认别名池未被其他设备占用，且客户端能通过 Tailscale 访问管理网段。插件不会自动配置 Tailscale 子网路由。
+
+从 [Releases](https://github.com/spheee/luci-app-devportal/releases/latest) 下载同一版本的 `.ipk` 和 `.ipk.sha256`，在下载目录执行以下命令。自行构建时先运行 `./scripts/build-ipk.sh`，再进入 `dist/`。
 
 ```sh
-./scripts/build-ipk.sh
-# 产物：dist/luci-app-devportal_0.1.0-2_all.ipk
+pkg=luci-app-devportal_0.1.0-2_all.ipk
+# macOS 可将 sha256sum 换成 shasum -a 256
+sha256sum -c "$pkg.sha256" &&
+  scp "$pkg" root@10.10.10.252:/tmp/devportal.ipk &&
+  ssh root@10.10.10.252 'opkg install /tmp/devportal.ipk'
 ```
 
-然后，在能通过 Tailscale 访问 iStoreOS 的机器上：
-
-```sh
-# 传到 iStoreOS
-scp luci-app-devportal_*.ipk root@10.10.10.252:/tmp/
-
-# 如果 iStoreOS 没有 sftp-server，就用这条
-cat luci-app-devportal_*.ipk | ssh root@10.10.10.252 'cat > /tmp/devportal.ipk'
-
-ssh root@10.10.10.252 'opkg update && opkg install /tmp/devportal.ipk'
-```
+如果设备没有 SFTP 服务，参见[备用上传方式和升级步骤](docs/BUILD.md)。
 
 安装完刷新 LuCI。入口：
 
@@ -174,8 +163,12 @@ ssh root@10.10.10.252 'cd /tmp/devportal-tests && lua tests/controller/test_csrf
 - **B · 左右分栏地址簿**：左侧设备，右侧绑定详情。
 - **C · 两步向导**：先选设备，再选 10 段地址。
 
-原型里的所有设备都是假数据，绑定只存在浏览器内存，刷新即恢复初始演示状态。
+原型和截图使用模拟 MAC 地址，绑定只存在浏览器内存，刷新即恢复初始演示状态。
 原型不会调用任何真实接口，也不会修改 iStoreOS、PVE、Tailscale 或任何网络配置。
+
+## 示例数据与隐私
+
+文档、原型和测试样本保留内网 IP，设备 MAC 使用本地管理地址。实际 LuCI 页面仍会显示本机读取的设备信息。提交问题时，请遮盖截图中的 MAC、邮箱及会话信息，避免上传原始 DHCP 租约。
 
 ## 开发
 

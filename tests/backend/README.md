@@ -4,6 +4,8 @@ Tests for `root/usr/share/devportal/` (Lua + `apply.sh`) and
 `root/etc/init.d/devportal`. They are written for the target environment:
 Lua 5.1, `luci.jsonc`, `nixio`, busybox `sh`/`flock`, nftables and iproute2.
 
+Fixtures use locally administered MAC addresses. Keep repeated addresses consistent across DHCP leases, client IDs, neighbors, static hosts and assertions. Do not commit raw device exports.
+
 ## Run on the target (recommended, isolated `/tmp` copy)
 
 ```sh

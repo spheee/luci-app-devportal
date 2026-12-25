@@ -8,6 +8,8 @@
 以及生成的 `.ipk` 如何上传、安装、验证、升级和卸载。
 
 > 目标环境：iStoreOS 24.10.8（OpenWrt 24.10 系，x86_64，LuCI 25.100+）。
+可从 [GitHub Releases](https://github.com/spheee/luci-app-devportal/releases/latest) 下载预构建包。请使用同次发布的校验文件。0.1.0-2 已重新打包，移除了维护者个人邮箱并替换了注释中的设备 MAC，运行逻辑保持不变。
+
 > 2026-12-25 已在真实 iStoreOS 上临时安装、执行一遍绑定/重启/解除验收，
 > 最后卸载并清理。下面的 `ssh`/`opkg` 命令即按这次验收的实际流程整理。
 
