@@ -117,6 +117,7 @@ ssh root@10.10.10.252 '
 ./
 ├── README.md
 ├── AGENTS.md                 # 改代码 → 测试 → 提交 → 打包 → 发布 的固定流程
+├── .agents/skills/luci-app-devportal/  # 维护本仓库时使用的 skill 源文件
 ├── DESIGN.md                 # 架构、数据模型、nft 规则、API
 ├── Makefile                  # 版本与包元数据的唯一来源
 ├── docs/BUILD.md             # 本地/SDK 构建、安装、升级、卸载

@@ -2,6 +2,10 @@
 
 本文件是 `luci-app-devportal` 的维护与发布约定。改代码前先读它。
 
+配套 skill：`luci-app-devportal`（源文件 `.agents/skills/luci-app-devportal/SKILL.md`，
+已安装到 `~/.agents/skills/luci-app-devportal/SKILL.md`）。开始调整时先加载它；执行清单
+之外的发布规则仍以本文件为准。
+
 ## 事实来源
 
 - **仓库 `root/` 树是唯一源码**。不要直接修改 iStoreOS 上已安装的 `/usr/share/devportal`、
