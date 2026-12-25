@@ -1,0 +1,95 @@
+#!/bin/sh
+# Mock `ip` for backend tests. Never touches the real network.
+# State lives in $MOCK_STATE:
+#   addresses      "<iface> <ip>/<prefix> <label>" per line
+#   neighbors      "<ip> dev <iface> lladdr <mac> <STATE>" per line
+#   ip.log         every invocation (for ordering assertions)
+set -u
+STATE="${MOCK_STATE:?MOCK_STATE not set}"
+printf '%s\n' "$*" >> "$STATE/ip.log"
+printf 'ip %s\n' "$*" >> "$STATE/order.log"
+
+ADDR="$STATE/addresses"
+NEIGH="$STATE/neighbors"
+
+if [ "x${1:-}" = "x-4" ] && [ "x${2:-}" = "x-o" ] && [ "x${3:-}" = "xaddr" ] && [ "x${4:-}" = "xshow" ]; then
+	dev=""
+	prev=""
+	for a in "$@"; do
+		if [ "$prev" = "dev" ]; then dev="$a"; fi
+		prev="$a"
+	done
+	awk -v dev="$dev" '
+		BEGIN { n = 0 }
+		NF >= 3 {
+			if (dev == "" || $1 == dev) {
+				n++
+				printf "%d: %s    inet %s brd 0.0.0.0 scope global %s\n", n, $1, $2, $3
+			}
+		}' "$ADDR"
+	exit 0
+fi
+
+if [ "x${1:-}" = "x-4" ] && [ "x${2:-}" = "xneigh" ] && [ "x${3:-}" = "xshow" ]; then
+	dev=""
+	prev=""
+	for a in "$@"; do
+		if [ "$prev" = "dev" ]; then dev="$a"; fi
+		prev="$a"
+	done
+	if [ -n "$dev" ]; then
+		awk -v dev="$dev" '$2 == "dev" && $3 == dev { printf "%s %s %s %s\n", $1, $4, $5, $6 }' "$NEIGH"
+	else
+		cat "$NEIGH"
+	fi
+	exit 0
+fi
+
+if [ "x${1:-}" = "xaddr" ] && [ "x${2:-}" = "xadd" ]; then
+	shift 2
+	cidr="${1:-}"; [ $# -gt 0 ] && shift
+	dev=""
+	label=""
+	while [ $# -gt 0 ]; do
+		case "$1" in
+			dev) dev="${2:-}"; shift 2 ;;
+			label) label="${2:-}"; shift 2 ;;
+			*) shift ;;
+		esac
+	done
+	ip="${cidr%/*}"
+	[ -n "$dev" ] || { echo "mock ip: missing dev" >&2; exit 2; }
+	if ! awk -v d="$dev" '$1 == d { found = 1 } END { exit !found }' "$ADDR"; then
+		echo "Cannot find device \"$dev\"" >&2
+		exit 1
+	fi
+	if awk -v d="$dev" -v i="$ip" '{ split($2, p, "/"); if ($1 == d && p[1] == i) found = 1 } END { exit !found }' "$ADDR"; then
+		echo "RTNETLINK answers: File exists" >&2
+		exit 2
+	fi
+	printf '%s %s %s\n' "$dev" "$cidr" "$label" >> "$ADDR"
+	exit 0
+fi
+
+if [ "x${1:-}" = "xaddr" ] && [ "x${2:-}" = "xdel" ]; then
+	shift 2
+	cidr="${1:-}"; [ $# -gt 0 ] && shift
+	dev=""
+	while [ $# -gt 0 ]; do
+		case "$1" in
+			dev) dev="${2:-}"; shift 2 ;;
+			*) shift ;;
+		esac
+	done
+	[ -n "$dev" ] || { echo "mock ip: missing dev" >&2; exit 2; }
+	if ! awk -v d="$dev" -v c="$cidr" '$1 == d && $2 == c { found = 1 } END { exit !found }' "$ADDR"; then
+		echo "RTNETLINK answers: Cannot assign requested address" >&2
+		exit 2
+	fi
+	awk -v d="$dev" -v c="$cidr" '!($1 == d && $2 == c)' "$ADDR" > "$ADDR.tmp"
+	mv "$ADDR.tmp" "$ADDR"
+	exit 0
+fi
+
+echo "mock ip: unsupported command: $*" >&2
+exit 2

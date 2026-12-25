@@ -4,8 +4,13 @@ iStoreOS / OpenWrt LuCI 插件：给选中的家里 `192.168.1.x` 设备分配�
 `10.10.10.x` 别名，通过 PVE 的 Tailscale 子网路由访问，避开公司网络的
 `192.168.1.0/24` 地址冲突。
 
-> **当前状态：设计 / 界面原型阶段，尚未实现，也还没有可安装的 `.ipk`。**
-> 架构和实现约定见 [DESIGN.md](DESIGN.md)。
+> **当前状态：0.1.0 代码完成，可以打包安装。** 已实现 LuCI 页面、Lua 后端、
+> controller、开机恢复和 `.ipk` 打包。已在 iStoreOS 24.10.8 上做过一次临时
+> 安装和真实 nft/ip 验收：绑定 `192.168.1.161 → 10.10.10.128` 后，PVE 和
+> 公司 Mac 通过 Tailscale 访问都返回 HTTP 200；解除、重启恢复、卸载和清理均
+> 验证过，之后已恢复原状。LuCI 页面在管理员登录后的最终浏览器点测仍需确认。
+> 架构见 [DESIGN.md](DESIGN.md)，构建和安装细节见
+> [docs/BUILD.md](docs/BUILD.md)。
 
 ## 它做什么
 
@@ -49,9 +54,16 @@ iStoreOS / OpenWrt LuCI 插件：给选中的家里 `192.168.1.x` 设备分配�
 | HomeAssistant（只读） | `10.10.10.253` |
 | PVE（只读） | `10.10.10.254` |
 
-## 安装与使用（实现后）
+## 安装与使用
 
-发布 `.ipk` 后，在能通过 Tailscale 访问 iStoreOS 的机器上：
+先在仓库里打包：
+
+```sh
+./scripts/build-ipk.sh
+# 产物：dist/luci-app-devportal_0.1.0-1_all.ipk
+```
+
+然后，在能通过 Tailscale 访问 iStoreOS 的机器上：
 
 ```sh
 # 传到 iStoreOS
@@ -81,7 +93,7 @@ ssh root@10.10.10.252 'opkg update && opkg install /tmp/devportal.ipk'
 `fw4` 或家里原有的 `192.168.1.0/24` 直连路径。如果某些设备本身拒绝跨网段访问，
 或者 Wi-Fi 启用了客户端隔离，地址映射也绕不过去。
 
-### 卸载（实现后）
+### 卸载
 
 ```sh
 ssh root@10.10.10.252 '
@@ -111,21 +123,47 @@ ssh root@10.10.10.252 '
 .
 ├── README.md
 ├── DESIGN.md                 # 架构、数据模型、nft 规则、API、测试与阶段
+├── Makefile                  # OpenWrt package Makefile
 ├── docs/
+│   ├── BUILD.md              # 打包、SDK 构建、安装、升级、卸载
 │   └── ui-prototype/         # 可交互的界面原型（假数据，仅设计参考）
-│       ├── index.html
-│       └── *.png
-└── root/                     # 计划中的 LuCI 插件文件（M1 起实现）
-    ├── usr/share/luci/menu.d/luci-app-devportal.json
-    ├── www/luci-static/resources/view/devportal/
-    ├── usr/lib/lua/luci/controller/devportal.lua
-    ├── usr/share/devportal/
-    ├── etc/config/devportal
-    └── etc/init.d/devportal
+├── root/                     # 插件安装树
+│   ├── etc/config/devportal
+│   ├── etc/init.d/devportal
+│   ├── usr/lib/lua/luci/controller/devportal.lua
+│   ├── usr/share/devportal/  # core/state/devices/rules/config/util/apply_cli + apply.sh
+│   ├── usr/share/luci/menu.d/luci-app-devportal.json
+│   └── www/luci-static/resources/view/devportal/{main.js,style.css}
+├── scripts/
+│   ├── build-ipk.sh          # 无 SDK，本机直接打 ipk
+│   └── verify-ipk.sh
+└── tests/
+    ├── backend/              # 后端隔离测试（Lua 5.1，mock nft/ip/uci）
+    └── controller/           # CSRF 回归测试（body.token / 无自定义头）
 ```
 
-计划采用 **JavaScript + Lua + POSIX shell + OpenWrt Makefile**，不引入 Go、
+采用 **JavaScript + Lua + POSIX shell + OpenWrt Makefile**，不引入 Go、
 Python 或 Node 构建步骤。LuCI 页面复用管理员登录，不增加独立端口或口令。
+
+### 测试
+
+后端测试在 iStoreOS 的 `/tmp` 副本上运行，`nft`/`ip`/`uci` 全部使用 mock；
+唯一使用真实 `nft` 的步骤是 `nft -c -f` 语法检查（不应用规则）。运行方法见
+[tests/backend/README.md](tests/backend/README.md)：
+
+```sh
+cd /path/to/luci-app-devportal
+tar -czf - root tests | ssh root@10.10.10.252 \
+  'rm -rf /tmp/devportal-tests && mkdir -p /tmp/devportal-tests && tar -xzf - -C /tmp/devportal-tests'
+ssh root@10.10.10.252 'cd /tmp/devportal-tests && sh tests/backend/run-tests.sh'
+```
+
+当前结果：8 个 backend 套件通过。打包脚本另外有 `scripts/verify-ipk.sh`。
+controller 的 CSRF 回归测试：
+
+```sh
+ssh root@10.10.10.252 'cd /tmp/devportal-tests && lua tests/controller/test_csrf.lua'
+```
 
 ## 界面原型
 
@@ -143,12 +181,12 @@ Python 或 Node 构建步骤。LuCI 页面复用管理员登录，不增加独�
 
 目标环境：家里这台 iStoreOS 24.10（LuCI 25.100，x86_64）。
 
-设计文档已经确定：
+已实现的结构：
 
 - 前端：LuCI JS view，原型样式可复用；
-- 后端：Lua controller + `state.lua` / `devices.lua` / `rules.lua`；
+- 后端：Lua controller + `core.lua` / `state.lua` / `devices.lua` / `rules.lua`；
 - 底层：`apply.sh` 调 `nft` / `ip addr`；
 - 打包：OpenWrt SDK / `opkg`。
 
-当前只有设计文档和界面原型；M1 之后才会有可运行的后端和页面。
-完整测试与验收见 [DESIGN.md](DESIGN.md)。
+构建、安装、升级和卸载命令见 [docs/BUILD.md](docs/BUILD.md)。接口与行为约定见
+[DESIGN.md](DESIGN.md)；原始界面探索仍在 [docs/ui-prototype](docs/ui-prototype/)。

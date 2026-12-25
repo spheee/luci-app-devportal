@@ -1,0 +1,16 @@
+192.168.1.161 dev br-lan lladdr 02:da:7a:00:00:16 REACHABLE
+192.168.1.6 dev br-lan lladdr 02:da:7a:00:00:06 STALE
+192.168.1.60 dev br-lan lladdr 02:da:7a:00:00:09 STALE
+192.168.1.178 dev br-lan lladdr 02:da:7a:00:00:1d REACHABLE
+192.168.1.233 dev br-lan lladdr 02:da:7a:00:00:1c DELAY
+192.168.1.107 dev br-lan FAILED
+192.168.1.8 dev br-lan INCOMPLETE
+192.168.1.9 dev br-lan lladdr 02:00:00:00:00:09 PROBE
+192.168.1.10 dev br-lan lladdr 02:00:00:00:00:0a STALE
+192.168.1.11 dev br-lan lladdr 02:00:00:00:00:0b PERMANENT
+192.168.1.12 dev br-lan lladdr 02:00:00:00:00:0c FAILED
+192.168.1.100 dev br-lan lladdr 02:00:00:00:00:64 REACHABLE router
+192.168.1.252 dev br-lan lladdr 02:DA:7A:00:00:01 REACHABLE
+10.10.10.253 dev eth0 lladdr 02:da:7a:00:00:17 REACHABLE
+10.10.10.254 dev eth0 lladdr 02:da:7a:00:00:0a REACHABLE
+10.10.10.20 dev eth0 lladdr 02:00:00:00:00:20 STALE

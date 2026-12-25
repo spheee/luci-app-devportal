@@ -1,0 +1,58 @@
+#!/bin/sh /etc/rc.common
+# luci-app-devportal: boot-time apply and stop-time cleanup.
+#
+# This is a one-shot rc.common init script (not procd): the plugin has no
+# daemon. Persistent artifacts are the plugin-owned nft table `inet devportal`
+# and the pool /32 aliases on the uplink interface; both are rebuilt on boot
+# from /etc/devportal/state.json by /usr/share/devportal/apply_cli.lua.
+#
+#   /etc/init.d/devportal start|boot   -> core.apply_current()
+#   /etc/init.d/devportal stop         -> core.stop()
+#   /etc/init.d/devportal reload       -> core.apply_current()
+#   /etc/init.d/devportal enable       -> create S99/K10 rc.d links (rc.common)
+
+START=99
+STOP=10
+
+LUA="${DEVPORTAL_LUA:-lua}"
+CLI=/usr/share/devportal/apply_cli.lua
+
+_log() {
+	if command -v logger >/dev/null 2>&1; then
+		logger -t devportal "$@" 2>/dev/null || true
+	fi
+}
+
+_run_cli() {
+	local action="$1"
+	local out rc
+	if [ ! -f "$CLI" ]; then
+		echo "devportal: missing $CLI" >&2
+		_log "missing $CLI"
+		return 1
+	fi
+	out=$("$LUA" "$CLI" "$action" 2>&1)
+	rc=$?
+	if [ "$rc" -ne 0 ]; then
+		echo "devportal: $action failed: $out" >&2
+		_log "$action failed: $out"
+		return "$rc"
+	fi
+	return 0
+}
+
+start() {
+	_run_cli apply-current
+}
+
+boot() {
+	start "$@"
+}
+
+reload() {
+	start "$@"
+}
+
+stop() {
+	_run_cli stop
+}

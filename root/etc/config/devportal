@@ -1,0 +1,24 @@
+# luci-app-devportal configuration
+#
+# enabled: global switch. When 0, the plugin removes its nft table and pool
+# /32 aliases on boot/stop but keeps /etc/devportal/state.json untouched.
+# pool_start/pool_end: must stay inside the reserved 10.10.10.128-251 pool;
+# 10.10.10.252-254 are fixed system addresses and are never allocatable.
+# lan_iface: LAN side used for SNAT target (and its 192.168.1.x address is
+# detected automatically, normally 192.168.1.252).
+# uplink_iface: interface that carries the /32 aliases (normally eth0).
+
+config devportal 'main'
+	option enabled '1'
+	option pool_start '10.10.10.128'
+	option pool_end '10.10.10.251'
+	option lan_iface 'br-lan'
+	option uplink_iface 'eth0'
+
+# Optional labels for existing read-only 10.10.10.x addresses. Built-in labels
+# already cover 10.10.10.252 (iStoreOS 管理口), .253 (HomeAssistant) and .254
+# (PVE); uncomment/extend to override them:
+#
+# config system 'homeassistant'
+# 	option ip '10.10.10.253'
+# 	option name 'HomeAssistant'

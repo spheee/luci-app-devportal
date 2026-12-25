@@ -1,7 +1,10 @@
 # luci-app-devportal 设计文档
 
-> 版本：0.1（设计基线）
-> 状态：设计阶段。界面原型已存在，Lua 后端和 LuCI 插件代码尚未完成。
+> 版本：0.1.0（实现状态）
+> 状态：M1–M4 代码已完成。后端在 iStoreOS 的隔离 `/tmp` 环境里用 mock
+> `nft`/`ip` 跑过测试；也已在真实 iStoreOS 上临时安装并验证过 CLI 绑定、
+> PVE / 公司 Mac 经 Tailscale 访问、重启恢复、解除和卸载。管理员登录后的
+> 浏览器点测仍需确认。构建说明见 [docs/BUILD.md](docs/BUILD.md)。
 > 关联文件：[README.md](README.md)、[界面原型](docs/ui-prototype/index.html)
 
 ## 1. 背景
@@ -189,11 +192,12 @@ config devportal 'main'
 ```
 
 - `enabled`：插件总开关。关闭时移除本插件的 nft 表和 `/32` 地址，但保留状态。
-- `pool_start` / `pool_end`：别名池，必须都在 `10.10.10.0/24` 内且不能包含
-  `.252–.254`。
+- `pool_start` / `pool_end`：别名池，当前实现要求在预留池
+  `10.10.10.128–251` 内，不能包含 `.252–.254`。
 - `lan_iface` / `uplink_iface`：用于确定 SNAT 的源地址、添加 `/32` 的接口。
-- 真实标签（例如 `HomeAssistant`、`PVE`）可以使用可选的静态映射补充；没有时显示
-  仅从邻居表看到的 IP。
+- 已内置 `10.10.10.252`（iStoreOS 管理口）、`10.10.10.253`（HomeAssistant）、
+  `10.10.10.254`（PVE）的只读标签；其它 10 段邻居从邻居表读取。可用可选的
+  `config system` 段覆盖标签。
 
 ### 7.2 运行时状态 `/etc/devportal/state.json`
 
@@ -248,7 +252,7 @@ Lua 端返回给页面的设备对象：
 1. `/tmp/dhcp.leases`（dnsmasq 当前租约）：IP、MAC、主机名。
 2. `uci show dhcp` 的 `@host` 静态租约：即使是离线设备也能出现在列表。
 3. `ip -4 neigh show dev br-lan`：邻居状态、在线判定、补充 MAC。
-4. 手动输入：支持用户填入尚未出现在上述来源里的 `192.168.1.x`。
+4. 手动添加设备是后续功能；v0.1 的界面不提供，后端状态模型可容纳 state-only 的 IP。
 
 规则：
 
@@ -322,50 +326,64 @@ luci-app-devportal/
 ├── Makefile
 └── root/
     ├── usr/share/luci/menu.d/luci-app-devportal.json
+    ├── usr/share/rpcd/acl.d/luci-app-devportal.json
     ├── www/luci-static/resources/view/devportal/
     │   ├── main.js
     │   └── style.css
     ├── usr/lib/lua/luci/controller/devportal.lua
     ├── usr/share/devportal/
+    │   ├── core.lua
     │   ├── state.lua
     │   ├── devices.lua
     │   ├── rules.lua
+    │   ├── config.lua
+    │   ├── util.lua
+    │   ├── apply_cli.lua
     │   └── apply.sh
     ├── etc/config/devportal
     └── etc/init.d/devportal
 ```
 
-运行时目录 `/etc/devportal/` 由安装后脚本创建，包含 `state.json`。
+运行时目录 `/etc/devportal/`（0700）由安装后脚本创建，包含 `state.json`（0600）
+以及最近一次成功应用的 `devportal.nft` 备份。
 
 | 单元 | 语言 | 职责 |
 | --- | --- | --- |
 | `menu.d/*.json` | JSON | LuCI 菜单项、视图路径 |
+| `rpcd/acl.d/*.json` | JSON | `luci-app-devportal` ACL 组；菜单和 API 都需要它 |
 | `view/devportal/main.js` | JavaScript | 设备列表、选择、搜索、绑定/解除按钮、调用后端 |
 | `view/devportal/style.css` | CSS | 列表与底部操作条样式 |
 | `controller/devportal.lua` | Lua | 登录后的同源 JSON API，参数校验，调用逻辑模块 |
+| `core.lua` | Lua | `snapshot()` / `toggle()` / `apply_current()` / `stop()` 的稳定入口 |
 | `state.lua` | Lua | 读取/写入状态、加锁、原子替换 |
 | `devices.lua` | Lua | 合并 DHCP / 静态租约 / ARP，生成设备视图 |
 | `rules.lua` | Lua | 池分配、生成 nft 内容、调用 `apply.sh`、回滚 |
+| `config.lua` / `util.lua` | Lua | 配置加载与校验；纯函数工具 |
+| `apply_cli.lua` | Lua | init 可调用的 `apply-current` / `stop` / `snapshot` / `toggle` 入口 |
 | `apply.sh` | POSIX shell | 仅执行底层 `nft` / `ip addr` 操作 |
-| `/etc/init.d/devportal` | shell / procd | 开机应用、停止清理 |
+| `/etc/init.d/devportal` | shell / rc.common | 开机应用、停止清理（无常驻进程） |
 
-后端核心函数建议使用以下职责边界，不必拆成过多文件：
+实际对外接口：
 
 ```text
-get_devices()       扫描设备并合并托管绑定
-get_state()         读取 state
-toggle(ip, enabled) 校验 + 分配 + 写状态 + 应用
-apply_rules()       根据状态生成并应用规则
-allocate_alias()    从池里找未使用别名
+core.snapshot() -> snapshot | nil, err, code
+core.toggle(ip, enabled [, alias]) -> result | nil, err, code
+core.apply_current() -> ok | nil, err
+core.stop()
 ```
+
+成功响应为 snapshot 字段加 `ip/alias/enabled/bound/changed/message`；snapshot
+里的设备对象包含 `ip, name, mac, online, leased, neighbor, expires_in, alias,
+enabled, bindable, bound, managed`。失败返回错误码，如 `invalid`、`conflict`、
+`disabled`、`state`、`config`、`apply_failed`。
 
 ## 11. API 与认证
 
 所有接口都挂在 LuCI 管理员路径下，例如：
 
 ```text
-GET  /cgi-bin/luci/admin/services/devportal/status
-POST /cgi-bin/luci/admin/services/devportal/toggle
+GET  /cgi-bin/luci/admin/services/devportal/api/status
+POST /cgi-bin/luci/admin/services/devportal/api/toggle
 ```
 
 请求/响应建议：
@@ -379,16 +397,21 @@ POST /cgi-bin/luci/admin/services/devportal/toggle
 }
 ```
 
-`toggle` 请求：
+`toggle` 请求（`alias` 可选；`token` 必填）：
 
 ```json
-{ "ip": "192.168.1.161", "enabled": true }
+{ "ip": "192.168.1.161", "enabled": true, "alias": "10.10.10.130", "token": "…" }
 ```
 
 认证：
 
 - 直接继承 LuCI 管理员登录态，不增加第二个口令或独立监听端口。
 - 状态修改只接受 POST，并校验 LuCI 会话/CSRF 信息；同源请求。
+- CSRF token 来自 `L.env.token`（即 `ctx.authtoken`）。**它放在 JSON body 的
+  `token` 字段里**；iStoreOS 的 uhttpd CGI 桥不会把自定义 `X-*` 头传给
+  controller。`X-LuCI-Token` 头仅作为兼容 fallback 保留。
+- 菜单和 API 都声明 `luci-app-devportal` ACL；受限的 LuCI 用户看不到页面，
+  直接 POST API 也会被 ACL 拒绝。
 - 错误使用明确的 HTTP 状态：参数错误 400、池耗尽/冲突 409、规则应用失败 500，
   并返回可读的中文错误信息。
 - 所有 IP 先校验为 IPv4 且落在允许网段；作为外部命令参数时不拼接未验证字符串。
@@ -452,21 +475,43 @@ POST /cgi-bin/luci/admin/services/devportal/toggle
 - `nft list tables` 应始终保留原来的 `inet fw4`，不得出现额外残留表。
 - PVE 的 Tailscale 配置和通告前缀不因插件操作而改变。
 
+### 已完成（2026-12-25）
+
+- `tests/backend/run-tests.sh`：8 个套件、845 个断言通过（iStoreOS `/tmp`
+  副本，mock `nft`/`ip`/`uci` + 真实 `nft -c -f` check-only）。
+- `scripts/verify-ipk.sh --root root dist/*.ipk`：通过。
+- `tests/controller/test_csrf.lua`：6 项通过；验证无 `X-LuCI-Token` 头时
+  `body.token` 被接受，缺失/错误 token 仍 403（uhttpd CGI 回归）。
+- controller 的 CSRF `ctx.authtoken` ↔ 前端 `L.env.token` 桥接已确认；发现
+  uhttpd CGI 不透传 `X-LuCI-Token` 后，前端改为把 token 放在 JSON body 里。
+- controller + 真实 core 的 mock 端到端测试，另在 `/tmp` 做过临时验证。
+- 真实 iStoreOS 临时安装验收（2026-12-25）：`opkg install` 成功；通过
+  `/usr/share/devportal/apply_cli.lua` 绑定 `192.168.1.161 → 10.10.10.128`
+  后，PVE 与公司 Mac（Tailscale 路由走 `utun1`）访问 `http://10.10.10.128/`
+  均返回 200；`/etc/init.d/devportal stop/start` 可清理并重建；解除绑定后
+  `/32` 和表被清理、别名不可达；最后 `opkg remove` 并清理了 `/etc/devportal`
+  状态和临时文件。验收后 iStoreOS 已回到安装前状态。
+- 现场“管理员登录后的 LuCI 页面交互”尚未点测；HTTP controller 的 CSRF 修复
+  已做静态/单测核对，等待实际登录后确认。
+
 ## 15. 实施阶段
 
-| 阶段 | 内容 | 完成标志 |
-| --- | --- | --- |
-| M0 | 设计文档、README、界面原型 | 本文档和原型入库 |
-| M1 | Lua 状态/发现/规则模块 + apply 脚本 | 可从命令行完成一次绑定与解绑 |
-| M2 | LuCI JS 页面 + Lua controller | 菜单里能看到并操作设备列表 |
-| M3 | 开机恢复、停止清理、失败回滚、锁 | 重启和异常路径通过测试 |
-| M4 | Makefile / ipk 打包与安装文档 | `opkg install` 后可完整使用 |
+| 阶段 | 状态 |
+| --- | --- |
+| M0 设计文档、README、界面原型 | 完成 |
+| M1 Lua 状态/发现/规则模块 + apply 脚本 | 完成，隔离测试通过 |
+| M2 LuCI JS 页面 + Lua controller | 完成；还需管理员登录后的浏览器验收 |
+| M3 开机恢复、停止清理、失败回滚、锁 | 完成；真实 stop/start 与解除已验 |
+| M4 Makefile / ipk 打包与安装文档 | 完成；已在真实 iStoreOS 临时安装并卸载 |
 
-当前处于 M0。后续没有明确需求前，不扩大界面功能，不修改 Tailscale 和现有 192 直连。
+后续没有明确需求前，不扩大界面功能，不修改 Tailscale 和现有 192 直连。
 
-## 16. 待实现时确认的细节
+## 16. 实现后的遗留项 / 未纳入 v0.1
 
-- `controller/devportal.lua` 在当前 iStoreOS 的 LuCI 25.100 下实际路由与 CSRF 行为。
-- `/etc/init.d/devportal` 用 procd 脚本还是普通 rc.common 启动的更合适测试方式。
-- 系统只读地址的标签来源（预置名称 / UCI 覆盖 / 邻居表默认）。
-- 页面空状态与手动添加设备是否放入第一版；接口和状态模型已经预留。
+- CSRF 已确认使用 `luci.dispatcher.context.authtoken` ↔ 前端 `L.env.token`；
+  token 通过 POST JSON body 发送（uhttpd 不向 CGI 透传自定义头）。
+- init 采用 rc.common 一次性脚本，不是 procd 常驻服务。
+- 系统只读地址标签来自内置 `.252/.253/.254` 标签 + 可选 UCI `config system`。
+- 手动添加设备 UI 未纳入 v0.1；后端状态模型能容纳 state-only 的 IP。
+- ACL 组 `luci-app-devportal` 已加入 `rpcd/acl.d`，菜单与 API 都要它。
+- 未适配 Argon 深色主题；如后续需要，再补样式。

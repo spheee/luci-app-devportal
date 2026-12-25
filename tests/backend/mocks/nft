@@ -1,0 +1,73 @@
+#!/bin/sh
+# Mock `nft` for backend tests. Never talks to the kernel.
+# State lives in $MOCK_STATE:
+#   nft_table        last applied devportal table (simulates live nft state)
+#   nft.log          every invocation (for ordering assertions)
+#   nft_check_fail   if present, `nft -c -f` fails
+#   nft_apply_fail   if present, `nft -f` fails (check still passes)
+set -u
+STATE="${MOCK_STATE:?MOCK_STATE not set}"
+printf '%s\n' "$*" >> "$STATE/nft.log"
+printf 'nft %s\n' "$*" >> "$STATE/order.log"
+
+case "${1:-}" in
+	-c)
+		# nft -c -f FILE
+		file="${3:-}"
+		if [ -f "$STATE/nft_check_fail_once" ]; then
+			rm -f "$STATE/nft_check_fail_once"
+			echo "Error: Could not process rule: Operation not permitted" >&2
+			exit 1
+		fi
+		if [ -f "$STATE/nft_check_fail" ] || grep -q 'MOCK_NFT_SYNTAX_ERROR' "$file" 2>/dev/null; then
+			echo "Error: Could not process rule: Operation not permitted" >&2
+			exit 1
+		fi
+		exit 0
+		;;
+	-f)
+		file="${2:-}"
+		if [ -f "$STATE/nft_apply_fail_once" ]; then
+			rm -f "$STATE/nft_apply_fail_once"
+			echo "Error: Could not process rule: simulated apply failure" >&2
+			exit 1
+		fi
+		if [ -f "$STATE/nft_apply_fail" ]; then
+			echo "Error: Could not process rule: simulated apply failure" >&2
+			exit 1
+		fi
+		cp "$file" "$STATE/nft_table" || exit 1
+		exit 0
+		;;
+	list)
+		if [ "${2:-}" = "table" ] && [ "${3:-}" = "inet" ] && [ "${4:-}" = "devportal" ]; then
+			if [ -f "$STATE/nft_table" ]; then
+				cat "$STATE/nft_table"
+				exit 0
+			fi
+			echo "Error: No such file or directory" >&2
+			exit 1
+		fi
+		if [ "${2:-}" = "tables" ]; then
+			echo "table inet fw4"
+			[ -f "$STATE/nft_table" ] && echo "table inet devportal"
+			exit 0
+		fi
+		exit 1
+		;;
+	delete)
+		if [ "${2:-}" = "table" ] && [ "${3:-}" = "inet" ] && [ "${4:-}" = "devportal" ]; then
+			if [ -f "$STATE/nft_table" ]; then
+				rm -f "$STATE/nft_table"
+				exit 0
+			fi
+			echo "Error: No such file or directory" >&2
+			exit 1
+		fi
+		exit 1
+		;;
+	*)
+		echo "mock nft: unsupported command: $*" >&2
+		exit 2
+		;;
+esac

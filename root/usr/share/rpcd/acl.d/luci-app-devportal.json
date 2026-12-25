@@ -1,0 +1,11 @@
+{
+	"luci-app-devportal": {
+		"description": "Grant access to the internal device exposure page",
+		"read": {
+			"uci": [ "devportal" ]
+		},
+		"write": {
+			"uci": [ "devportal" ]
+		}
+	}
+}

@@ -1,0 +1,4 @@
+1: lo    inet 127.0.0.1/8 scope host lo\       valid_lft forever preferred_lft forever
+2: eth0    inet 10.10.10.252/24 brd 10.10.10.255 scope global eth0\       valid_lft forever preferred_lft forever
+18: br-lan    inet 192.168.1.252/24 brd 192.168.1.255 scope global br-lan\       valid_lft forever preferred_lft forever
+2: eth0    inet 10.10.10.128/32 scope global eth0:devportal\       valid_lft forever preferred_lft forever

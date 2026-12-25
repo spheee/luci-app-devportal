@@ -1,0 +1,13 @@
+{
+	"admin/services/devportal": {
+		"title": "内网设备暴露",
+		"order": 61,
+		"action": {
+			"type": "view",
+			"path": "devportal/main"
+		},
+		"depends": {
+			"acl": [ "luci-app-devportal" ]
+		}
+	}
+}

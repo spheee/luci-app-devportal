@@ -1,0 +1,12 @@
+#!/bin/sh
+# Mock `uci` for backend tests: only `uci -q show dhcp` is used by devices.lua.
+set -u
+STATE="${MOCK_STATE:?MOCK_STATE not set}"
+printf '%s\n' "$*" >> "$STATE/uci.log"
+if [ "${1:-}" = "-q" ]; then shift; fi
+if [ "${1:-}" = "show" ] && [ "${2:-}" = "dhcp" ]; then
+	cat "$STATE/uci_dhcp"
+	exit 0
+fi
+echo "mock uci: unsupported command: $*" >&2
+exit 1
